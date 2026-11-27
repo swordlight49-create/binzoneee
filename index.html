@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OkiniFood — Customer Support Hub</title>
+  <style>
+    :root {
+      --cream: #FBF8F1;
+      --indigo: #2B2E6B;
+      --crimson: #C82829;
+      --text: #22243A;
+      --muted: #5F627A;
+      --border: rgba(43, 46, 107, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--cream);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 100% 150%, var(--cream) 24%, rgba(43,46,107,0.035) 25%, rgba(43,46,107,0.035) 28%, var(--cream) 29%, var(--cream) 36%, rgba(43,46,107,0.035) 36%, rgba(43,46,107,0.035) 40%, transparent 40%),
+        radial-gradient(circle at 0 150%, var(--cream) 24%, rgba(43,46,107,0.035) 25%, rgba(43,46,107,0.035) 28%, var(--cream) 29%, var(--cream) 36%, rgba(43,46,107,0.035) 36%, rgba(43,46,107,0.035) 40%, transparent 40%),
+        radial-gradient(circle at 50% 100%, rgba(43,46,107,0.035) 10%, var(--cream) 11%, var(--cream) 23%, rgba(43,46,107,0.035) 24%, rgba(43,46,107,0.035) 30%, var(--cream) 31%, var(--cream) 43%, rgba(43,46,107,0.035) 44%, rgba(43,46,107,0.035) 50%, var(--cream) 51%, var(--cream) 63%, rgba(43,46,107,0.035) 64%, rgba(43,46,107,0.035) 71%, transparent 71%);
+      background-size: 80px 40px;
+    }
+    #sakura { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+    .sakura-btn {
+      position: fixed; top: 16px; right: 16px; z-index: 20;
+      background: #fff; border: 1px solid var(--border); color: var(--indigo);
+      padding: 8px 14px; border-radius: 999px; font-weight: 600; cursor: pointer;
+    }
+    .main {
+      position: relative; z-index: 5; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 32px 20px; text-align: center;
+    }
+    .logo-box {
+      display: inline-flex; align-items: center; gap: 14px;
+      background: rgba(255,255,255,0.82); border: 1px solid var(--border);
+      padding: 16px 26px; border-radius: 22px; margin-bottom: 36px;
+    }
+    .circle-icon {
+      width: 56px; height: 56px; border-radius: 50%; background: var(--indigo);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brand-title { font-size: 36px; font-weight: 800; line-height: 1.05; }
+    .brand-title span:first-child { color: var(--indigo); }
+    .brand-title span:last-child { color: var(--crimson); }
+    .brand-sub { font-size: 13px; color: var(--indigo); font-weight: 600; margin-top: 4px; }
+    .brand-sub i { color: var(--muted); font-weight: 400; }
+    .actions { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 320px; }
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 16px 24px; border-radius: 14px; font-size: 17px; font-weight: 700;
+      text-decoration: none; cursor: pointer; border: 2px solid transparent; transition: 0.2s;
+    }
+    .btn-web { background: #fff; color: var(--indigo); border-color: var(--indigo); }
+    .btn-web:hover { background: var(--indigo); color: #fff; }
+    .btn-chat { background: var(--crimson); color: #fff; }
+    .btn-chat:hover { opacity: 0.92; }
+
+    .modal {
+      position: fixed; inset: 0; background: rgba(20,22,48,0.45);
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 40;
+    }
+    .modal.open { display: flex; }
+    .box {
+      width: 100%; max-width: 540px; height: min(85vh, 680px);
+      background: #fff; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .admin-box { max-width: 900px; }
+    .box-head {
+      background: var(--indigo); color: #fff; padding: 14px 18px;
+      display: flex; justify-content: space-between; align-items: center; font-weight: 700;
+    }
+    .close-x { background: rgba(255,255,255,0.18); border: none; color: #fff; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
+    .msgs { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #FAF8F3; text-align: left; }
+    .m { max-width: 84%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; white-space: pre-line; }
+    .m.bot, .m.admin { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
+    .m.admin { border-color: var(--crimson); background: #FFF5F5; }
+    .m.customer { align-self: flex-end; background: var(--indigo); color: #fff; }
+    .bar { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); background: #fff; }
+    .bar input { flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+    .bar button { padding: 0 18px; border: none; border-radius: 10px; background: var(--crimson); color: #fff; font-weight: 700; cursor: pointer; }
+    .admin-grid { flex: 1; display: grid; grid-template-columns: 280px 1fr; overflow: hidden; }
+    @media (max-width: 700px) { .admin-grid { grid-template-columns: 1fr; } }
+    .s-list { border-right: 1px solid var(--border); overflow-y: auto; background: var(--cream); }
+    .s-item { padding: 12px; border-bottom: 1px solid var(--border); cursor: pointer; text-align: left; }
+    .s-item.active { background: #fff; border-left: 4px solid var(--crimson); }
+  </style>
+</head>
+<body>
+  <canvas id="sakura"></canvas>
+  <button class="sakura-btn" id="sakuraBtn">🌸 Hoa anh đào: Bật</button>
+
+  <main class="main">
+    <div class="logo-box">
+      <div class="circle-icon">
+        <svg width="34" height="34" viewBox="0 0 100 100" fill="none">
+          <g fill="#FBF8F1">
+            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" />
+            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" transform="rotate(72 50 50)" />
+            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" transform="rotate(144 50 50)" />
+            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" transform="rotate(216 50 50)" />
+            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" transform="rotate(288 50 50)" />
+          </g>
+          <circle cx="50" cy="50" r="6" fill="#C82829" />
+        </svg>
+      </div>
+      <div style="text-align:left;">
+        <div class="brand-title"><span>Okini</span><span>Food</span></div>
+        <div class="brand-sub">オオキニ食品 <i>Japan, since 2017</i></div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <a href="https://okinifood.vn/" target="_blank" rel="noopener noreferrer" class="btn btn-web">🌐 Web chính</a>
+      <button type="button" id="openChat" class="btn btn-chat">💬 AI Chatbot</button>
+    </div>
+  </main>
+
+  <div class="modal" id="chatModal">
+    <div class="box">
+      <div class="box-head">
+        <span>OkiniFood Gemini AI</span>
+        <button class="close-x" id="closeChat">✕</button>
+      </div>
+      <div class="msgs" id="chatMsgs"></div>
+      <form class="bar" id="chatForm">
+        <input type="text" id="chatInput" placeholder="Hỏi Gemini về sản phẩm, giá HRC hoặc hỗ trợ..." autocomplete="off" />
+        <button type="submit">Gửi</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal" id="adminModal">
+    <div class="box admin-box">
+      <div class="box-head" style="background:var(--crimson);">
+        <span>Admin — Lịch sử & Chat trực tiếp với khách</span>
+        <button class="close-x" id="closeAdmin">✕</button>
+      </div>
+      <div class="admin-grid">
+        <div class="s-list" id="adminSessions"></div>
+        <div style="display:flex; flex-direction:column; overflow:hidden;">
+          <div class="msgs" id="adminMsgs"></div>
+          <form class="bar" id="adminReplyForm" style="display:none;">
+            <input type="text" id="adminReplyInput" placeholder="Nhắn tin cho khách hàng..." autocomplete="off" />
+            <button type="submit" style="background:var(--indigo);">Gửi</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('sakura');
+    const ctx = canvas.getContext('2d');
+    let w = canvas.width = innerWidth, h = canvas.height = innerHeight, run = true;
+    addEventListener('resize', () => { w = canvas.width = innerWidth; h = canvas.height = innerHeight; });
+    const petals = Array.from({ length: 36 }, () => ({
+      x: Math.random() * w, y: Math.random() * h, r: 6 + Math.random() * 8,
+      vy: 0.9 + Math.random() * 1.3, vx: -0.5 + Math.random(), a: Math.random() * 6, va: (Math.random() - 0.5) * 0.03
+    }));
+    (function loop() {
+      if (run) {
+        ctx.clearRect(0, 0, w, h);
+        for (const p of petals) {
+          p.y += p.vy; p.x += p.vx + Math.sin(p.y * 0.01) * 0.4; p.a += p.va;
+          if (p.y > h + 20) { p.y = -15; p.x = Math.random() * w; }
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+          ctx.fillStyle = 'rgba(247, 178, 194, 0.72)';
+          ctx.beginPath();
+          ctx.moveTo(0, -p.r);
+          ctx.bezierCurveTo(p.r, -p.r * 0.8, p.r, p.r * 0.5, 0, p.r);
+          ctx.bezierCurveTo(-p.r, p.r * 0.5, -p.r, -p.r * 0.8, 0, -p.r);
+          ctx.fill(); ctx.restore();
+        }
+      }
+      requestAnimationFrame(loop);
+    })();
+    document.getElementById('sakuraBtn').onclick = () => {
+      run = !run;
+      if (!run) ctx.clearRect(0, 0, w, h);
+      document.getElementById('sakuraBtn').textContent = run ? '🌸 Hoa anh đào: Bật' : '🌸 Hoa anh đào: Tắt';
+    };
+
+    const sessionId = localStorage.getItem('okini_sid') || ('s_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+    localStorage.setItem('okini_sid', sessionId);
+    let adminCode = '', activeSession = null;
+
+    const chatModal = document.getElementById('chatModal');
+    const adminModal = document.getElementById('adminModal');
+    const chatMsgs = document.getElementById('chatMsgs');
+    const chatInput = document.getElementById('chatInput');
+
+    function addMsg(el, sender, text) {
+      const d = document.createElement('div');
+      d.className = 'm ' + sender;
+      d.textContent = text;
+      el.appendChild(d);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    async function loadChat() {
+      try {
+        const r = await fetch('/api/chat/session/' + encodeURIComponent(sessionId));
+        const j = await r.json();
+        chatMsgs.innerHTML = '';
+        if (!j.session.messages.length) addMsg(chatMsgs, 'bot', 'Konnichiwa! Chào mừng đến với OkiniFood Gemini AI.');
+        else j.session.messages.forEach(m => addMsg(chatMsgs, m.sender, m.text));
+      } catch {
+        if (!chatMsgs.children.length) addMsg(chatMsgs, 'bot', 'Konnichiwa! Chào mừng đến với OkiniFood Gemini AI.');
+      }
+    }
+
+    document.getElementById('openChat').onclick = () => { chatModal.classList.add('open'); loadChat(); chatInput.focus(); };
+    document.getElementById('closeChat').onclick = () => chatModal.classList.remove('open');
+    document.getElementById('closeAdmin').onclick = () => adminModal.classList.remove('open');
+
+    document.getElementById('chatForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+      chatInput.value = '';
+      if (text !== '190120001505200028032000') addMsg(chatMsgs, 'customer', text);
+      try {
+        const r = await fetch('/api/chat/message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, message: text })
+        });
+        const j = await r.json();
+        if (j.adminUnlocked) {
+          adminCode = j.adminToken;
+          chatModal.classList.remove('open');
+          adminModal.classList.add('open');
+          refreshAdmin();
+          return;
+        }
+        if (j.reply) addMsg(chatMsgs, 'bot', j.reply);
+      } catch {
+        if (text === '190120001505200028032000') {
+          adminCode = text;
+          chatModal.classList.remove('open');
+          adminModal.classList.add('open');
+        }
+      }
+    };
+
+    async function refreshAdmin() {
+      if (!adminCode) return;
+      const r = await fetch('/api/admin/sessions', { headers: { 'x-admin-code': adminCode } });
+      const j = await r.json();
+      if (!j.ok) return;
+      const list = document.getElementById('adminSessions');
+      list.innerHTML = '';
+      j.sessions.forEach(s => {
+        const div = document.createElement('div');
+        div.className = 's-item' + (s.sessionId === activeSession ? ' active' : '');
+        const last = s.messages[s.messages.length - 1]?.text || '';
+        div.innerHTML = `<b>${s.customerLabel}</b><div style="font-size:12px;color:#5f627a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${last}</div>`;
+        div.onclick = () => { activeSession = s.sessionId; renderAdminMessages(s); refreshAdmin(); };
+        list.appendChild(div);
+        if (s.sessionId === activeSession) renderAdminMessages(s);
+      });
+    }
+
+    function renderAdminMessages(s) {
+      const box = document.getElementById('adminMsgs');
+      box.innerHTML = '';
+      s.messages.forEach(m => addMsg(box, m.sender, `[${m.sender}] ${m.text}`));
+      document.getElementById('adminReplyForm').style.display = 'flex';
+    }
+
+    document.getElementById('adminReplyForm').onsubmit = async (e) => {
+      e.preventDefault();
+      if (!activeSession) return;
+      const inp = document.getElementById('adminReplyInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      await fetch('/api/admin/sessions/' + encodeURIComponent(activeSession) + '/reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
+        body: JSON.stringify({ text })
+      });
+      refreshAdmin();
+    };
+
+    setInterval(() => {
+      if (chatModal.classList.contains('open')) loadChat();
+      if (adminModal.classList.contains('open')) refreshAdmin();
+    }, 3500);
+  </script>
+</body>
+</html>

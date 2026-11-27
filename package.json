@@ -1,13 +1,14 @@
 {
-  "name": "okinifood-support-hub-gemini",
-  "version": "1.1.0",
+  "name": "binzone-lite",
+  "version": "2.0.0",
+  "description": "BINZONE - Play Tasks. Earn Points. Claim Rewards. (3-file full-stack build)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "@google/genai": "^1.29.0",
-    "cors": "^2.8.5",
-    "express": "^4.19.2"
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.5.0",
+    "express": "^4.21.0"
   }
 }

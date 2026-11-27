@@ -1,264 +1,578 @@
-const fs = require("fs");
-const path = require("path");
-const express = require("express");
-const cors = require("cors");
-const { GoogleGenAI } = require("@google/genai");
+const express = require('express');
+const crypto = require('crypto');
+const path = require('path');
+const bcrypt = require('bcryptjs');
+const Database = require('better-sqlite3');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const ADMIN_SECRET = process.env.ADMIN_SECRET_CODE || "190120001505200028032000";
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash-lite";
-const DATA_FILE = path.join(__dirname, "chats.json");
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const ADMIN_USER = process.env.ADMIN_USERNAME || 'binlightad';
+const ADMIN_INIT_PASS = process.env.ADMIN_INITIAL_PASSWORD || '19012013';
 
-app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '500kb' }));
 
-const ai = GEMINI_API_KEY ? new GoogleGenAI({ apiKey: GEMINI_API_KEY }) : null;
+// Bảo mật header cơ bản
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
 
-const COMPANY_INFO = {
-  name: "CÔNG TY CỔ PHẦN ĐẦU TƯ VÀ PHÁT TRIỂN HẢI ĐĂNG TOMI",
-  brand: "OkiniFood (オオキニ食品 - Japan, since 2017)",
-  mst: "0314332165",
-  address: "17 Tân Trụ, Phường Tân Sơn, Thành phố Hồ Chí Minh, Việt Nam",
-  businessLocation: "17/17 Tân Thới Nhất 8, Phường Đông Hưng Thuận, Thành phố Hồ Chí Minh, Việt Nam",
-  effectiveDate: "01/09/2026",
-  website: "https://okinifood.vn/"
-};
+// Khởi tạo SQLite database (lưu persistent trên đĩa)
+const db = new Database(path.join(__dirname, 'binzone.db'));
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
 
-const PRODUCTS = [
-  { name: "Bò Okini Chiên Xù", packing: "250gr", spec: "250gr", unit: "Khay", vat: "8%", price: 145000 },
-  { name: "Heo Tuyết Okini Chiên Xù", packing: "250gr", spec: "250gr", unit: "Khay", vat: "8%", price: 95000 },
-  { name: "Thịt Bò Cao Cấp Bittet Okini", packing: "10Kg/Thùng", spec: "Size 200-250gr hoặc 400-500gr", unit: "Kg", vat: "8%", price: 700000 },
-  { name: "Bò Nguyên Khối Striploin Okini", packing: "Theo khối lượng thực tế", spec: "Nguyên khối", unit: "Kg", vat: "8%", price: 660000 },
-  { name: "Thịt Bò Cao Cấp Bittet Okini free size 250g (1 miếng)", packing: "10Kg/Thùng", spec: "241-250gr (1 miếng)", unit: "Kg", vat: "8%", price: 385000 },
-  { name: "Thịt Bò Cao Cấp Bittet Okini free size 250g (2 miếng)", packing: "10Kg/Thùng", spec: "241-250gr (2 miếng)", unit: "Kg", vat: "8%", price: 350000 },
-  { name: "Bò Lúc lắc Okini 200gr", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 700000 },
-  { name: "Lúc lắc Freesize Okini 200gr", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 330000 },
-  { name: "Thịt Bò Okini Nướng Mỏng 200g", packing: "10Kg/Thùng", spec: "200gr", unit: "Kg", vat: "8%", price: 750000 },
-  { name: "Thịt bò Okini Nhúng Lẩu 200g", packing: "10Kg/Thùng", spec: "200gr", unit: "Kg", vat: "8%", price: 750000 },
-  { name: "Đầu thăn ngoại RibeyeSteak Okini 250gr", packing: "250gr", spec: "250gr", unit: "Kg", vat: "8%", price: 700000 },
-  { name: "Thịt Bò Đầu thăn ngoại Bittet Okini", packing: "10Kg/Thùng", spec: "200gr, 250gr", unit: "Kg", vat: "8%", price: 450000 },
-  { name: "Thăn Heo tuyết Okini", packing: "250gr, 200gr", spec: "200gr / 250gr", unit: "Kg", vat: "8%", price: 300000 },
-  { name: "Heo Tuyết Lúc Lắc Okini 200gr", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 330000 },
-  { name: "Heo Tuyết Okini Nướng Mông 200gr", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 330000 },
-  { name: "Heo Tuyết Okini Nhúng Lầu 200gr", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 330000 },
-  { name: "Thịt Bò Xay Okini 200gr", packing: "200gr/Khay", spec: "200gr", unit: "Khay", vat: "KKKT", price: 45000 },
-  { name: "Gân thăn Bò Okini 200gr", packing: "200gr", spec: "200gr", unit: "Kg", vat: "KKKT", price: 32000 },
-  { name: "Diễm Thăn Bò Okini 500g", packing: "500gr", spec: "500gr", unit: "Kg", vat: "8%", price: 380000 },
-  { name: "Bò Viên Okini 200g", packing: "200gr", spec: "200gr", unit: "Khay", vat: "8%", price: 45000 },
-  { name: "Bò Viên Okini 280g", packing: "280gr", spec: "280gr", unit: "Khay", vat: "8%", price: 60000 },
-  { name: "Nọng Heo Nhập Khẩu Okini 300g", packing: "300gr", spec: "300gr", unit: "Khay", vat: "KKKT", price: 76000 },
-  { name: "Thăn Bò Shinko", packing: "200gr; 250gr", spec: "200gr / 250gr", unit: "Khay", vat: "8%", price: 500000 },
-  { name: "Thịt Bò Shinko lúc lắc 200gr", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 500000 },
-  { name: "Thịt Bò Shinko Lõi Vai 200g", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 400000 },
-  { name: "Thăn Bò Shinko Nướng Mông 200g", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 550000 },
-  { name: "Thăn Bò Shinko Nhúng Lầu 200g", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 550000 },
-  { name: "Wagyu Beef Striploin A5 Thăn Ngoại Bò Nhật", packing: "2-5 Kg", spec: "2-5 Kg", unit: "Kg", vat: "KKKT", price: 2850000 },
-  { name: "Ba chỉ bò Mỹ Bào thẳng (Short Plate)", packing: "Size 500gr/Khay", spec: "500gr/Khay", unit: "Kg", vat: "KKKT", price: 260000 },
-  { name: "Ba chỉ bò Mỹ (Harris) Bào cuộn", packing: "Size 500gr/Khay", spec: "500gr/Khay", unit: "Kg", vat: "KKKT", price: 260000 },
-  { name: "Ba chỉ bò Mỹ Nguyên Khối (Excel)", packing: "Theo thực tế", spec: "Nguyên khối", unit: "Kg", vat: "KKKT", price: 245000 },
-  { name: "Sườn Bò có xương cắt sẵn Chuck ribs (Bò Mỹ)", packing: "Size 1kg/Túi", spec: "1kg/Túi", unit: "Kg", vat: "KKKT", price: 470000 },
-  { name: "Sườn Bò có xương đông lạnh nguyên khối", packing: "Theo khối lượng thực tế", spec: "Nguyên khối", unit: "Kg", vat: "KKKT", price: 460000 },
-  { name: "Lõi Vai Bò Mỹ Cắt Steak (Top Blade)", packing: "Size 1kg/Khay", spec: "1kg/Khay", unit: "Kg", vat: "KKKT", price: 400000 },
-  { name: "Lõi Vai Bò Mỹ Nguyên Khối (Top Blade)", packing: "Theo khối lượng thực tế", spec: "Nguyên khối", unit: "Kg", vat: "KKKT", price: 380000 },
-  { name: "Đầu Thăn Ngoại Bò Úc Cắt Lát Cube Roll", packing: "Size 1kg/Túi", spec: "1kg/Túi", unit: "Kg", vat: "KKKT", price: 460000 },
-  { name: "Đầu Thăn Ngoại Bò Úc Nguyên Khối", packing: "Theo khối lượng thực tế", spec: "Nguyên khối", unit: "Kg", vat: "KKKT", price: 445000 },
-  { name: "Dẻ Sườn Mỹ Rib Finger", packing: "Theo khối lượng thực tế", spec: "Nguyên khối", unit: "Kg", vat: "KKKT", price: 435000 },
-  { name: "Thăn ngoại bò Nguyên Khối", packing: "Theo khối lượng thực tế", spec: "Nguyên khối", unit: "Kg", vat: "KKKT", price: 350000 },
-  { name: "Thăn ngoại bò cắt lát", packing: "Theo thực tế", spec: "Cắt lát", unit: "Kg", vat: "KKKT", price: 380000 },
-  { name: "Bắp Hoa Nguyên Khối Heel Muscle", packing: "Theo khối lượng thực tế", spec: "Nguyên khối", unit: "Kg", vat: "KKKT", price: 420000 },
-  { name: "Bắp Hoa cắt lát Mỹ", packing: "Size 500g/Khay", spec: "500g/Khay", unit: "Kg", vat: "KKKT", price: 495000 },
-  { name: "Xương Ống Tủy Bò", packing: "Theo thực tế", spec: "Theo thực tế", unit: "Kg", vat: "KKKT", price: 145000 },
-  { name: "Thịt bò Tomahawk", packing: "1,5kg - 1,7kg/cây", spec: "1,5kg - 1,7kg/cây", unit: "Kg", vat: "KKKT", price: 750000 },
-  { name: "Gù Bò Úc NK", packing: "2kg - 3,5kg", spec: "2kg - 3,5kg", unit: "Kg", vat: "KKKT", price: 250000 },
-  { name: "Gù Bò Úc cắt lát 500gr", packing: "500gr", spec: "500gr", unit: "Kg", vat: "KKKT", price: 283500 },
-  { name: "Gầu bò nguyên khối", packing: "1,8kg - 3kg", spec: "1,8kg - 3kg", unit: "Kg", vat: "KKKT", price: 270900 },
-  { name: "Sườn Cừu Cắt Tiêu Chuẩn Lamb Rack nguyên", packing: "Nguyên khối theo thực tế", spec: "Lamb Rack", unit: "KG", vat: "KKKT", price: 498000 },
-  { name: "Trứng Cá Hồi Nhật Nhỏ Salmon Roe / Ikura", packing: "500gr/Khay", spec: "500gr/Khay", unit: "Khay", vat: "8%", price: 1250000 },
-  { name: "Trứng Cá Chuồn Tobiko (Đỏ, Xanh, Cam)", packing: "500gr/Hộp", spec: "Đỏ / Xanh / Cam", unit: "Hộp", vat: "8%", price: 450000 },
-  { name: "Trứng Cá Trứng Ebiko Red Frozen 500g", packing: "500gr/Hộp", spec: "Đỏ", unit: "Hộp", vat: "8%", price: 176000 },
-  { name: "Lươn Nhật Nissi 200gr", packing: "200gr", spec: "200gr", unit: "Kg", vat: "8%", price: 675000 },
-  { name: "Cá trích ép trứng (Đỏ/Xanh/Vàng) Nhật", packing: "1Kg/5 gói vàng", spec: "Đỏ/Xanh/Vàng", unit: "Kg", vat: "8%", price: 560000 },
-  { name: "Cá trích ép trứng (Đỏ/Xanh/Vàng) Nhật Thanh", packing: "1kg/6 thanh vàng", spec: "Đỏ/Xanh/Vàng", unit: "Kg", vat: "8%", price: 580000 },
-  { name: "Gừng hồng, gừng trắng 1,5kg", packing: "1,5kg/Gói", spec: "1,5kg/Gói", unit: "Gói", vat: "8%", price: 72500 },
-  { name: "Gừng hồng 250gr", packing: "250gr/Gói", spec: "250gr/Gói", unit: "Gói", vat: "8%", price: 52000 },
-  { name: "Rong biển khô 500gr", packing: "500gr/Gói", spec: "500gr/Gói", unit: "Gói", vat: "8%", price: 290000 },
-  { name: "Mù tạt khô (bột) loại 1kg", packing: "1kg/Gói", spec: "1kg/Gói", unit: "Gói", vat: "8%", price: 187500 },
-  { name: "Mù tạt tươi Nhật bản 750gr", packing: "750gr/Gói", spec: "750gr/Gói", unit: "Gói", vat: "8%", price: 212500 },
-  { name: "Phô Mai Sợi 1kg", packing: "1kg/Gói", spec: "1kg/Gói", unit: "Gói", vat: "8%", price: 190000 },
-  { name: "Ốc Bulot Anh Quốc 300gr", packing: "300gr/Gói", spec: "Anh Quốc", unit: "Gói", vat: "KKKT", price: 72000 },
-  { name: "Cá hồi cắt khoanh Chile 330gr", packing: "330gr/Gói", spec: "Chile", unit: "Gói", vat: "KKKT", price: 110000 },
-  { name: "Vẹm NZL New Zealand 300gr", packing: "300gr/Gói", spec: "New Zealand", unit: "Gói", vat: "KKKT", price: 110000 },
-  { name: "Bào ngư Úc 300gr", packing: "300gr/Gói", spec: "Úc", unit: "Gói", vat: "KKKT", price: 215000 },
-  { name: "Cồi sò điệp 40-60 Nhật Bản 400gr", packing: "400gr/Gói", spec: "Nhật Bản", unit: "Gói", vat: "KKKT", price: 95000 },
-  { name: "Sò điệp nửa mảnh 8-10 Nhật Bản 460gr", packing: "460gr/Gói", spec: "Nhật Bản", unit: "Gói", vat: "KKKT", price: 145000 },
-  { name: "Sò điệp nguyên vỏ Nhật Bản 450gr", packing: "450gr/Gói", spec: "Nhật Bản", unit: "Gói", vat: "KKKT", price: 82000 },
-  { name: "Hàu nhật Nhật Bản 450gr", packing: "450gr/Gói", spec: "Nhật Bản", unit: "Gói", vat: "KKKT", price: 135000 },
-  { name: "Cua lột Myanmar 270gr", packing: "270gr/Gói", spec: "Myanmar", unit: "Gói", vat: "KKKT", price: 110000 },
-  { name: "Bạch tuộc baby Nhật Bản 460gr", packing: "460gr/Gói", spec: "Nhật Bản", unit: "Gói", vat: "KKKT", price: 86000 },
-  { name: "Cồi Sò Điệp Nhật Frozen Hotate Sashimi", packing: "1Kg/Bag", spec: "Size S (22-25) / 2S (33-36 pc/kg)", unit: "Kg", vat: "KKKT", price: 828000 },
-  { name: "Cồi Sò Điệp Lớn Việt Nam", packing: "1Kg/Bag", spec: "Size 11-15LB", unit: "Kg", vat: "KKKT", price: 730000 },
-  { name: "Cồi Sò Điệp Nhỏ Nissin", packing: "1Kg/Bag", spec: "Size U40-60", unit: "Kg", vat: "KKKT", price: 220000 },
-  { name: "Sò Điệp Nguyên Vỏ Nhật", packing: "20Kg/Box", spec: "Size M 8-12 con/kg", unit: "Kg", vat: "KKKT", price: 180000 },
-  { name: "Sò Điệp Nửa Vỏ Nhật", packing: "10Kg/Box", spec: "Size 8-10 hoặc 9-11 con/kg", unit: "Kg", vat: "KKKT", price: 220000 },
-  { name: "Sò Điệp Nửa Vỏ Nhật Size L", packing: "10Kg/Box", spec: "Size L 30-40 con/kg", unit: "Kg", vat: "KKKT", price: 135000 },
-  { name: "Vẹm Xanh NZ Nửa Mảnh Talley", packing: "1Kg/Box", spec: "Size S/M/L", unit: "Kg", vat: "KKKT", price: 271000 },
-  { name: "Rong biển trộn mè Chuka Wakame 1Kg", packing: "1Kg/Túi", spec: "1Kg", unit: "Kg", vat: "8%", price: 115000 },
-  { name: "Rong biển trộn mè Chuka Wakame 200g", packing: "200gr/Gói", spec: "200gr", unit: "Gói", vat: "8%", price: 30000 },
-  { name: "Rong biển trộn mè Chuka Wakame 500g", packing: "500gr/Hộp", spec: "500gr", unit: "Hộp", vat: "8%", price: 125000 },
-  { name: "Cua lột Myanmar Jumbo", packing: "8-10 pc/kg", spec: "8-10 pc/kg", unit: "Kg", vat: "KKKT", price: 410000 },
-  { name: "Ốc Bulot Pháp", packing: "30-40 con/kg", spec: "30-40 con/kg", unit: "Kg", vat: "KKKT", price: 341000 },
-  { name: "Bạch Tuộc Nhật Madako Tako", packing: "1Kg/Box", spec: "Size 1,2-1,7kg", unit: "Kg", vat: "8%", price: 708000 },
-  { name: "Tôm nõn tươi Việt Nam", packing: "500gr/khay", spec: "500gr/khay", unit: "Kg", vat: "KKKT", price: 235000 },
-  { name: "Cá hồi đông lạnh Chile thùng 6kg", packing: "Thùng 6kg", spec: "10-14 / 16-18 miếng", unit: "Kg", vat: "KKKT", price: 325000 },
-  { name: "Cồi sò điệp hấp Nissi Nhật", packing: "Gói", spec: "Size 80-100", unit: "Kg", vat: "KKKT", price: 396900 },
-  { name: "Bào ngư đông lạnh thùng 10Kg (10-12)", packing: "10Kg/thùng", spec: "Size 10-12", unit: "Kg", vat: "KKKT", price: 455000 },
-  { name: "Bào ngư đông lạnh thùng 10Kg (20-22)", packing: "10Kg/thùng", spec: "Size 20-22", unit: "Kg", vat: "KKKT", price: 360000 },
-  { name: "Bạch tuộc baby thùng 10kg", packing: "10kg/thùng", spec: "Size 30-40 con/kg", unit: "Kg", vat: "KKKT", price: 175000 },
-  { name: "Sò đỏ Hokkigai Nissi Size M", packing: "1kg/Hộp", spec: "Size M", unit: "Kg", vat: "KKKT", price: 740000 },
-  { name: "Sò đỏ Hokkigai Nissi Size L 44/50", packing: "1kg/Hộp", spec: "Size L 44/50", unit: "Kg", vat: "KKKT", price: 760000 },
-  { name: "Hàu Nhật", packing: "Kg", spec: "Size 5-7 hoặc 7-10", unit: "Kg", vat: "KKKT", price: 218000 },
-  { name: "Cá hồi ăn sashimi", packing: "2kg-2,2kg/nửa con", spec: "Sashimi", unit: "Kg", vat: "KKKT", price: 810000 },
-  { name: "Cá cam Nhật Buri Fillet ăn sashimi", packing: "Kg", spec: "Fillet sashimi", unit: "Kg", vat: "KKKT", price: 740000 },
-  { name: "Chả cốm Hà Nội 500gr", packing: "500gr/Gói", spec: "500gr", unit: "Gói", vat: "8%", price: 86000 },
-  { name: "Dồi sụn đặc biệt 250gr", packing: "250gr/Gói", spec: "250gr", unit: "Gói", vat: "8%", price: 32000 },
-  { name: "Khoai tây Patates 1kg size 10/10", packing: "1kg/Gói", spec: "Size 10/10", unit: "Kg", vat: "8%", price: 62000 },
-  { name: "Khoai tây PQP cọng 10/10 1kg", packing: "1kg/Gói", spec: "Cọng 10/10", unit: "Kg", vat: "8%", price: 58000 },
-  { name: "Nem chua lăn xù 500gr", packing: "500gr/Hộp", spec: "500gr", unit: "Hộp", vat: "8%", price: 85000 },
-  { name: "Nem chua phô mai 300gr", packing: "300gr/Hộp", spec: "300gr", unit: "Hộp", vat: "8%", price: 70000 },
-  { name: "Đậu Hà Lan PQP 500gr", packing: "500gr/Gói", spec: "500gr", unit: "Kg", vat: "8%", price: 58000 },
-  { name: "Rau củ hỗn hợp PQP 500gr", packing: "500gr/Gói", spec: "500gr", unit: "Kg", vat: "8%", price: 58000 },
-  { name: "Ngô ngọt PQP 500gr", packing: "500gr/Gói", spec: "500gr", unit: "Kg", vat: "8%", price: 58000 },
-  { name: "Thanh cua Thái Lan 500gr", packing: "500gr/Gói", spec: "64 thanh/Gói", unit: "Gói", vat: "8%", price: 65000 },
-  { name: "Hải sản thập cẩm 5 trong 1 500gr", packing: "500gr/Gói", spec: "500gr", unit: "Gói", vat: "8%", price: 95000 },
-  { name: "Đậu hũ cá Phô mai 500gr", packing: "500gr/Gói", spec: "500gr", unit: "Gói", vat: "8%", price: 95000 },
-  { name: "Viên Surimi Mayonaise màu vàng 500gr", packing: "500gr/Gói", spec: "500gr", unit: "Gói", vat: "8%", price: 65000 },
-  { name: "Viên Surimi Nhân Tôm trứng màu Cam 500gr", packing: "500gr/Gói", spec: "500gr", unit: "Gói", vat: "8%", price: 65000 }
-];
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'USER',
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    must_change_password INTEGER NOT NULL DEFAULT 0,
+    bp_balance INTEGER NOT NULL DEFAULT 0 CHECK (bp_balance >= 0),
+    total_earned INTEGER NOT NULL DEFAULT 0,
+    xp INTEGER NOT NULL DEFAULT 0,
+    streak INTEGER NOT NULL DEFAULT 0,
+    last_checkin_date TEXT,
+    referral_code TEXT UNIQUE NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 
-const SYSTEM_INSTRUCTION = `Bạn là trợ lý CSKH AI của OkiniFood (オオキニ食品 - Japan, since 2017) trực thuộc ${COMPANY_INFO.name} (MST: ${COMPANY_INFO.mst}).
-Trụ sở: ${COMPANY_INFO.address}. Địa điểm kinh doanh: ${COMPANY_INFO.businessLocation}. Website: ${COMPANY_INFO.website}.
-Phong cách: Omotenashi của Nhật — lịch sự, tận tâm, ngắn gọn, chính xác.
-Ghi chú bảng giá: Bảng giá HRC ban hành ngày ${COMPANY_INFO.effectiveDate}; nếu có thay đổi sẽ báo trước 30 ngày; đơn giá đã có VAT (8% hoặc KKKT).
-Danh sách sản phẩm & giá HRC (+VAT):
-${PRODUCTS.map((p) => `- ${p.name} | ${p.packing} | ${p.spec} | ĐVT: ${p.unit} | VAT: ${p.vat} | Giá: ${p.price.toLocaleString("vi-VN")}đ`).join("\n")}`;
+  CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    category TEXT NOT NULL,
+    reward_bp INTEGER NOT NULL,
+    reward_xp INTEGER NOT NULL DEFAULT 25,
+    verification_type TEXT NOT NULL DEFAULT 'AUTO',
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
 
-function normalize(str = "") {
-  return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").trim();
+  CREATE TABLE IF NOT EXISTS task_claims (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    task_id INTEGER NOT NULL,
+    claim_key TEXT NOT NULL,
+    proof TEXT,
+    status TEXT NOT NULL DEFAULT 'COMPLETED',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(user_id, task_id, claim_key),
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS rewards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    denomination TEXT NOT NULL,
+    cost_bp INTEGER NOT NULL,
+    stock INTEGER NOT NULL DEFAULT 20,
+    note TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1
+  );
+
+  CREATE TABLE IF NOT EXISTS redemptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT UNIQUE NOT NULL,
+    user_id INTEGER NOT NULL,
+    reward_id INTEGER NOT NULL,
+    points_spent INTEGER NOT NULL,
+    delivery_info TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(reward_id) REFERENCES rewards(id)
+  );
+
+  CREATE TABLE IF NOT EXISTS transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    description TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
+function calcLevel(xp) {
+  const level = Math.max(1, Math.floor(Math.sqrt(Math.max(0, xp) / 50)) + 1);
+  const currentFloor = Math.pow(level - 1, 2) * 50;
+  const nextFloor = Math.pow(level, 2) * 50;
+  let rankTitle = 'Beginner';
+  if (level >= 30) rankTitle = 'BINZONE Elite';
+  else if (level >= 20) rankTitle = 'Legend';
+  else if (level >= 15) rankTitle = 'Master';
+  else if (level >= 10) rankTitle = 'Expert';
+  else if (level >= 5) rankTitle = 'Challenger';
+  else if (level >= 2) rankTitle = 'Explorer';
+  return { level, rankTitle, xp, currentFloor, nextFloor };
 }
 
-function localFallbackReply(userText) {
-  const q = normalize(userText);
-  const tokens = q.split(/\s+/).filter((t) => t.length > 1);
-  const matched = PRODUCTS.map((p) => {
-    const hay = normalize(`${p.name} ${p.spec} ${p.packing}`);
-    let score = hay.includes(q) ? 10 : 0;
-    for (const tk of tokens) if (hay.includes(tk)) score += 2;
-    return { p, score };
-  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 5).map((x) => x.p);
-
-  if (matched.length > 0 && !/xin chao|hello|hi|lo|cam on/.test(q)) {
-    return `Dạ, theo Bảng giá HRC ngày ${COMPANY_INFO.effectiveDate} (${COMPANY_INFO.name}):\n` +
-      matched.map((p, i) => `${i + 1}. ${p.name} (${p.packing} | ${p.spec}) — ${p.price.toLocaleString("vi-VN")}đ/${p.unit} (VAT: ${p.vat})`).join("\n");
+// Khởi tạo tài khoản ADMIN bắt buộc từ server (băm mật khẩu & ép đổi mật khẩu lần đầu)
+function ensureAdminAccount() {
+  const hash = bcrypt.hashSync(ADMIN_INIT_PASS, 10);
+  const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(ADMIN_USER);
+  if (!existing) {
+    db.prepare(`
+      INSERT INTO users (username, email, password_hash, role, must_change_password, referral_code)
+      VALUES (?, ?, ?, 'ADMIN', 1, ?)
+    `).run(ADMIN_USER, 'admin@binzone.local', hash, 'BZADMIN01');
   }
-  return `Konnichiwa! Chào mừng Quý khách đến với OkiniFood (オオキニ食品) — Hải Đăng Tomi. Em có thể hỗ trợ Quý khách tra cứu Bảng giá HRC 01/09/2026 (Wagyu A5, Bò/Heo Okini, Cá hồi Sashimi, Trứng cá hồi Ikura, Surimi...) hoặc chính sách giao hàng ạ!`;
 }
 
-function readStore() {
-  if (!fs.existsSync(DATA_FILE)) fs.writeFileSync(DATA_FILE, JSON.stringify({ sessions: {} }, null, 2));
-  try { return JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); } catch { return { sessions: {} }; }
-}
-function writeStore(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), "utf8");
-}
-function appendMsg(sessionId, sender, text) {
-  const db = readStore();
-  const now = new Date().toISOString();
-  if (!db.sessions[sessionId]) {
-    db.sessions[sessionId] = {
-      sessionId,
-      customerLabel: `Khách #${sessionId.slice(-5).toUpperCase()}`,
-      createdAt: now,
-      updatedAt: now,
-      messages: []
-    };
+// Seed dữ liệu mẫu ban đầu nếu bảng rỗng
+function seedInitialData() {
+  const taskCount = db.prepare('SELECT COUNT(*) AS c FROM tasks').get().c;
+  if (taskCount === 0) {
+    const insertTask = db.prepare(`
+      INSERT INTO tasks (title, description, category, reward_bp, reward_xp, verification_type)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    [
+      ['[DEMO] Điểm danh nhiệm vụ ngày', 'Xác nhận hoạt động trong ngày để nhận ngay BIN Points.', 'DAILY', 60, 25, 'AUTO'],
+      ['[DEMO] Khám phá cửa hàng phần thưởng', 'Kiểm tra danh sách Robux, Tiền mặt và Quân Huy.', 'DAILY', 50, 20, 'AUTO'],
+      ['[DEMO] Tham gia cộng đồng BINZONE', 'Nhập tên tài khoản mạng xã hội/Discord để xác minh.', 'SOCIAL', 150, 50, 'PROOF'],
+      ['[DEMO] Hoàn thành trận đấu thử thách', 'Chơi game đối tác và gửi ID/ảnh xác nhận kết quả.', 'GAMING', 250, 80, 'PROOF'],
+      ['[DEMO] Sự kiện đặc biệt BINZONE 2.0', 'Nhận thưởng sự kiện ra mắt giới hạn thời gian.', 'SPECIAL', 300, 100, 'AUTO']
+    ].forEach((t) => insertTask.run(...t));
   }
-  db.sessions[sessionId].messages.push({ id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6), sender, text, timestamp: now });
-  db.sessions[sessionId].updatedAt = now;
-  writeStore(db);
-  return db.sessions[sessionId];
+
+  const rewardCount = db.prepare('SELECT COUNT(*) AS c FROM rewards').get().c;
+  if (rewardCount === 0) {
+    const insertReward = db.prepare(`
+      INSERT INTO rewards (title, category, denomination, cost_bp, stock, note)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    [
+      ['[DEMO] 50 Robux', 'ROBUX', '50 Robux', 700, 30, 'Tùy tình trạng kho & xác minh tài khoản Roblox.'],
+      ['[DEMO] 100 Robux', 'ROBUX', '100 Robux', 1350, 20, 'Tùy tình trạng kho & xác minh tài khoản Roblox.'],
+      ['[DEMO] 400 Robux', 'ROBUX', '400 Robux', 5200, 10, 'Tùy tình trạng kho & xác minh tài khoản Roblox.'],
+      ['[DEMO] Tiền mặt 50.000 VNĐ / $2 USD', 'MONEY', '50,000 VND / $2', 2000, 50, 'Tỷ giá tham khảo 1,000 BP = 25,000 VND ($1).'],
+      ['[DEMO] Tiền mặt 200.000 VNĐ / $8 USD', 'MONEY', '200,000 VND / $8', 7800, 15, 'Admin duyệt chi trả theo quy định.'],
+      ['[DEMO] 20 Quân Huy', 'QUAN_HUY', '20 Quân Huy', 450, 40, 'Cần nhập chính xác ID/OpenID Garena.'],
+      ['[DEMO] 100 Quân Huy', 'QUAN_HUY', '100 Quân Huy', 2100, 20, 'Cần nhập chính xác ID/OpenID Garena.'],
+      ['[DEMO] Huy hiệu VIP BINZONE', 'EXCLUSIVE', 'VIP 30 Ngày', 1000, 999, 'Đặc quyền hiển thị VIP trên hồ sơ.']
+    ].forEach((r) => insertReward.run(...r));
+  }
+
+  const demoUser = db.prepare('SELECT id FROM users WHERE username = ?').get('CyberHunter_Demo');
+  if (!demoUser) {
+    const passHash = bcrypt.hashSync('DemoUser#2026', 10);
+    db.prepare(`
+      INSERT INTO users (username, email, password_hash, role, bp_balance, total_earned, xp, streak, referral_code)
+      VALUES ('CyberHunter_Demo', 'demo@binzone.local', ?, 'USER', 2450, 3200, 950, 5, 'BZDEMO88')
+    `).run(passHash);
+  }
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+ensureAdminAccount();
+seedInitialData();
 
-async function generateGeminiReply(sessionMessages, userText) {
-  if (!ai) return localFallbackReply(userText);
+// Ký & xác thực token phiên đăng nhập
+function signToken(payload) {
+  const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 7 * 86400000 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
 
-  const history = sessionMessages
-    .slice(-10)
-    .map((m) => `${m.sender === "customer" ? "Khách hàng" : m.sender === "admin" ? "Admin" : "OkiniFood AI"}: ${m.text}`)
-    .join("\n");
-  const prompt = `${history ? "Lịch sử hội thoại gần đây:\n" + history + "\n\n" : ""}Khách hàng hỏi: ${userText}`;
+function verifyToken(token) {
+  if (!token || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+    return null;
+  }
+  const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+  if (!data.exp || data.exp < Date.now()) return null;
+  return data;
+}
 
-  const modelsToTry = [GEMINI_MODEL, GEMINI_FALLBACK_MODEL];
-  for (const modelName of modelsToTry) {
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const response = await ai.models.generateContent({
-          model: modelName,
-          contents: prompt,
-          config: { systemInstruction: SYSTEM_INSTRUCTION, temperature: 0.5 }
-        });
-        if (response && response.text) return response.text.trim();
-      } catch (err) {
-        console.error(`Gemini error (${modelName}, attempt ${attempt}):`, err.message || err);
-        if (attempt === 1) await sleep(900);
-      }
+function authRequired(req, res, next) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  const decoded = verifyToken(token);
+  if (!decoded) return res.status(401).json({ error: 'Vui lòng đăng nhập.' });
+
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(decoded.uid);
+  if (!user) return res.status(401).json({ error: 'Tài khoản không tồn tại.' });
+  if (user.status !== 'ACTIVE') return res.status(403).json({ error: 'Tài khoản đang bị tạm khóa.' });
+
+  req.user = user;
+  next();
+}
+
+function adminRequired(req, res, next) {
+  if (req.user.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Chỉ Quản trị viên mới có quyền truy cập.' });
+  }
+  if (req.user.must_change_password) {
+    return res.status(428).json({ error: 'Bạn phải đổi mật khẩu quản trị viên lần đầu trước khi thao tác.' });
+  }
+  next();
+}
+
+function creditUserTx(userId, bp, xp, type, description) {
+  const runTx = db.transaction(() => {
+    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+    const nextBp = Math.max(0, u.bp_balance + bp);
+    const nextEarned = bp > 0 ? u.total_earned + bp : u.total_earned;
+    const nextXp = Math.max(0, u.xp + xp);
+    db.prepare(`
+      UPDATE users SET bp_balance = ?, total_earned = ?, xp = ? WHERE id = ?
+    `).run(nextBp, nextEarned, nextXp, userId);
+
+    db.prepare(`
+      INSERT INTO transactions (user_id, type, amount, balance_after, description)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(userId, type, bp, nextBp, description);
+
+    return db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  });
+  return runTx();
+}
+
+function publicUser(u) {
+  return {
+    id: u.id,
+    username: u.username,
+    email: u.email,
+    role: u.role,
+    status: u.status,
+    mustChangePassword: Boolean(u.must_change_password),
+    bpBalance: u.bp_balance,
+    totalEarned: u.total_earned,
+    streak: u.streak,
+    lastCheckinDate: u.last_checkin_date,
+    referralCode: u.referral_code,
+    levelInfo: calcLevel(u.xp)
+  };
+}
+
+// --- AUTH ROUTES ---
+app.post('/api/auth/register', (req, res) => {
+  const { username, email, password, confirmPassword, referralCode } = req.body || {};
+  if (!username || !/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+    return res.status(400).json({ error: 'Username 3-20 ký tự (chữ, số, gạch dưới).' });
+  }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Email không hợp lệ.' });
+  }
+  if (!password || password.length < 8 || password !== confirmPassword) {
+    return res.status(400).json({ error: 'Mật khẩu tối thiểu 8 ký tự và xác nhận phải khớp.' });
+  }
+
+  const dup = db.prepare('SELECT id FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)').get(username, email);
+  if (dup) return res.status(409).json({ error: 'Username hoặc Email đã tồn tại.' });
+
+  const hash = bcrypt.hashSync(password, 10);
+  const myRefCode = 'BZ' + crypto.randomBytes(3).toString('hex').toUpperCase();
+  const referrer = referralCode ? db.prepare('SELECT id FROM users WHERE referral_code = ?').get(String(referralCode).toUpperCase()) : null;
+
+  const info = db.prepare(`
+    INSERT INTO users (username, email, password_hash, role, referral_code)
+    VALUES (?, ?, ?, 'USER', ?)
+  `).run(username, email.toLowerCase(), hash, myRefCode);
+
+  if (referrer) {
+    creditUserTx(referrer.id, 150, 40, 'REFERRAL', `Thưởng giới thiệu bạn mới: ${username}`);
+    creditUserTx(info.lastInsertRowid, 100, 30, 'REFERRAL', 'Thưởng đăng ký qua mã giới thiệu');
+  }
+
+  const created = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  const token = signToken({ uid: created.id, role: created.role });
+  res.status(201).json({ token, user: publicUser(created) });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { identifier, password } = req.body || {};
+  if (!identifier || !password) return res.status(400).json({ error: 'Nhập tài khoản và mật khẩu.' });
+
+  const user = db.prepare('SELECT * FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)').get(identifier, identifier);
+  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    return res.status(401).json({ error: 'Thông tin đăng nhập không chính xác.' });
+  }
+  if (user.status !== 'ACTIVE') {
+    return res.status(403).json({ error: 'Tài khoản đã bị khóa.' });
+  }
+
+  const token = signToken({ uid: user.id, role: user.role });
+  res.json({ token, user: publicUser(user) });
+});
+
+app.post('/api/auth/change-password', authRequired, (req, res) => {
+  const { currentPassword, newPassword, confirmNewPassword } = req.body || {};
+  if (!bcrypt.compareSync(currentPassword || '', req.user.password_hash)) {
+    return res.status(400).json({ error: 'Mật khẩu hiện tại không đúng.' });
+  }
+  if (!newPassword || newPassword.length < 8 || newPassword !== confirmNewPassword) {
+    return res.status(400).json({ error: 'Mật khẩu mới tối thiểu 8 ký tự và phải khớp.' });
+  }
+
+  const nextHash = bcrypt.hashSync(newPassword, 10);
+  db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?').run(nextHash, req.user.id);
+  if (req.user.role === 'ADMIN') {
+    db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
+      req.user.id,
+      'ADMIN_PASSWORD_CHANGED',
+      'Đổi mật khẩu quản trị viên thành công'
+    );
+  }
+  const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  res.json({ message: 'Đã cập nhật mật khẩu.', user: publicUser(updated) });
+});
+
+app.get('/api/me', authRequired, (req, res) => {
+  const txList = db.prepare('SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 25').all(req.user.id);
+  const redemptions = db.prepare(`
+    SELECT r.*, rw.title AS reward_title
+    FROM redemptions r JOIN rewards rw ON r.reward_id = rw.id
+    WHERE r.user_id = ? ORDER BY r.id DESC LIMIT 20
+  `).all(req.user.id);
+  res.json({ user: publicUser(req.user), transactions: txList, redemptions });
+});
+
+// --- TASKS & DAILY CHECKIN ---
+app.get('/api/tasks', authRequired, (req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const tasks = db.prepare('SELECT * FROM tasks WHERE is_active = 1').all();
+  const claims = db.prepare('SELECT task_id, claim_key, status FROM task_claims WHERE user_id = ?').all(req.user.id);
+
+  const mapped = tasks.map((t) => {
+    const key = t.category === 'DAILY' ? today : 'ONCE';
+    const claim = claims.find((c) => c.task_id === t.id && c.claim_key === key);
+    return { ...t, userStatus: claim ? claim.status : 'AVAILABLE' };
+  });
+  res.json({ tasks: mapped });
+});
+
+app.post('/api/tasks/:id/claim', authRequired, (req, res) => {
+  const taskId = Number(req.params.id);
+  const task = db.prepare('SELECT * FROM tasks WHERE id = ? AND is_active = 1').get(taskId);
+  if (!task) return res.status(404).json({ error: 'Không tìm thấy nhiệm vụ.' });
+
+  const today = new Date().toISOString().slice(0, 10);
+  const claimKey = task.category === 'DAILY' ? today : 'ONCE';
+  const proof = req.body?.proof ? String(req.body.proof).slice(0, 300) : '';
+
+  const dup = db.prepare('SELECT id FROM task_claims WHERE user_id = ? AND task_id = ? AND claim_key = ?').get(req.user.id, taskId, claimKey);
+  if (dup) return res.status(409).json({ error: 'Bạn đã nhận hoặc gửi nhiệm vụ này rồi.' });
+
+  if (task.verification_type === 'PROOF' && !proof.trim()) {
+    return res.status(400).json({ error: 'Nhiệm vụ này cần nhập bằng chứng/ID xác minh.' });
+  }
+
+  if (task.verification_type === 'AUTO') {
+    db.prepare(`
+      INSERT INTO task_claims (user_id, task_id, claim_key, proof, status)
+      VALUES (?, ?, ?, 'AUTO_VERIFIED', 'COMPLETED')
+    `).run(req.user.id, taskId, claimKey);
+    const updatedUser = creditUserTx(req.user.id, task.reward_bp, task.reward_xp, 'TASK', `Hoàn thành: ${task.title}`);
+    return res.json({ status: 'COMPLETED', message: `Nhận +${task.reward_bp} BP!`, user: publicUser(updatedUser) });
+  }
+
+  db.prepare(`
+    INSERT INTO task_claims (user_id, task_id, claim_key, proof, status)
+    VALUES (?, ?, ?, ?, 'PENDING')
+  `).run(req.user.id, taskId, claimKey, proof);
+  res.status(202).json({ status: 'PENDING', message: 'Đã gửi bằng chứng, chờ Admin duyệt.' });
+});
+
+app.post('/api/checkin', authRequired, (req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  if (req.user.last_checkin_date === today) {
+    return res.status(409).json({ error: 'Hôm nay bạn đã điểm danh rồi.' });
+  }
+
+  const schedule = [50, 75, 100, 125, 175, 250, 500];
+  const nextStreak = req.user.last_checkin_date === yesterday ? req.user.streak + 1 : 1;
+  const dayIdx = (nextStreak - 1) % 7;
+  const rewardBp = schedule[dayIdx];
+
+  db.prepare('UPDATE users SET streak = ?, last_checkin_date = ? WHERE id = ?').run(nextStreak, today, req.user.id);
+  const updatedUser = creditUserTx(req.user.id, rewardBp, 30, 'CHECKIN', `Điểm danh ngày ${dayIdx + 1} (Chuỗi ${nextStreak} ngày)`);
+  res.json({ message: `Điểm danh thành công! +${rewardBp} BP`, user: publicUser(updatedUser) });
+});
+
+// --- REWARDS & REDEMPTION ---
+app.get('/api/rewards', authRequired, (req, res) => {
+  const rewards = db.prepare('SELECT * FROM rewards WHERE is_active = 1 ORDER BY cost_bp ASC').all();
+  res.json({ rewards });
+});
+
+app.post('/api/redemptions', authRequired, (req, res) => {
+  const rewardId = Number(req.body?.rewardId);
+  const deliveryInfo = String(req.body?.deliveryInfo || '').trim().slice(0, 200);
+  if (!deliveryInfo) return res.status(400).json({ error: 'Vui lòng nhập thông tin nhận thưởng (ID/Tài khoản).' });
+
+  try {
+    const result = db.transaction(() => {
+      const reward = db.prepare('SELECT * FROM rewards WHERE id = ? AND is_active = 1').get(rewardId);
+      if (!reward) throw new Error('Phần thưởng không tồn tại.');
+      if (reward.stock <= 0) throw new Error('Phần thưởng đã hết hàng.');
+
+      const debit = db.prepare(`
+        UPDATE users SET bp_balance = bp_balance - ? WHERE id = ? AND bp_balance >= ?
+      `).run(reward.cost_bp, req.user.id, reward.cost_bp);
+      if (debit.changes === 0) throw new Error('Không đủ BIN Points.');
+
+      db.prepare('UPDATE rewards SET stock = stock - 1 WHERE id = ? AND stock > 0').run(reward.id);
+      const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+      const code = 'BZ-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+
+      db.prepare(`
+        INSERT INTO redemptions (code, user_id, reward_id, points_spent, delivery_info, status)
+        VALUES (?, ?, ?, ?, ?, 'PENDING')
+      `).run(code, req.user.id, reward.id, reward.cost_bp, deliveryInfo);
+
+      db.prepare(`
+        INSERT INTO transactions (user_id, type, amount, balance_after, description)
+        VALUES (?, 'REDEMPTION', ?, ?, ?)
+      `).run(req.user.id, -reward.cost_bp, u.bp_balance, `Đổi ${reward.title} (${code})`);
+
+      return { code, user: u };
+    })();
+
+    res.status(201).json({ message: `Tạo yêu cầu đổi quà ${result.code} thành công!`, user: publicUser(result.user) });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// --- LEADERBOARD ---
+app.get('/api/leaderboard', authRequired, (req, res) => {
+  const rows = db.prepare(`
+    SELECT id, username, total_earned, xp, streak
+    FROM users WHERE status = 'ACTIVE' AND role = 'USER'
+    ORDER BY total_earned DESC LIMIT 20
+  `).all().map((r, i) => ({ ...r, rank: i + 1, levelInfo: calcLevel(r.xp) }));
+  res.json({ leaderboard: rows });
+});
+
+// --- ADMIN ROUTES ---
+app.get('/api/admin/overview', authRequired, adminRequired, (req, res) => {
+  const users = db.prepare('SELECT id, username, email, role, status, bp_balance, total_earned, streak FROM users ORDER BY id DESC').all();
+  const pendingClaims = db.prepare(`
+    SELECT tc.*, u.username, t.title AS task_title, t.reward_bp, t.reward_xp
+    FROM task_claims tc
+    JOIN users u ON tc.user_id = u.id
+    JOIN tasks t ON tc.task_id = t.id
+    WHERE tc.status = 'PENDING' ORDER BY tc.id ASC
+  `).all();
+  const redemptions = db.prepare(`
+    SELECT r.*, u.username, rw.title AS reward_title
+    FROM redemptions r
+    JOIN users u ON r.user_id = u.id
+    JOIN rewards rw ON r.reward_id = rw.id
+    ORDER BY r.id DESC LIMIT 50
+  `).all();
+  const logs = db.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 25').all();
+  res.json({ users, pendingClaims, redemptions, logs });
+});
+
+app.post('/api/admin/claims/:id/review', authRequired, adminRequired, (req, res) => {
+  const claimId = Number(req.params.id);
+  const { approved } = req.body || {};
+  const claim = db.prepare('SELECT * FROM task_claims WHERE id = ?').get(claimId);
+  if (!claim || claim.status !== 'PENDING') return res.status(404).json({ error: 'Không tìm thấy yêu cầu chờ duyệt.' });
+
+  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(claim.task_id);
+  if (approved) {
+    db.prepare("UPDATE task_claims SET status = 'COMPLETED' WHERE id = ?").run(claimId);
+    creditUserTx(claim.user_id, task.reward_bp, task.reward_xp, 'TASK', `Admin duyệt: ${task.title}`);
+  } else {
+    db.prepare("UPDATE task_claims SET status = 'REJECTED' WHERE id = ?").run(claimId);
+  }
+  db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
+    req.user.id,
+    approved ? 'APPROVE_CLAIM' : 'REJECT_CLAIM',
+    `Claim #${claimId} của user #${claim.user_id}`
+  );
+  res.json({ message: approved ? 'Đã duyệt thưởng.' : 'Đã từ chối.' });
+});
+
+app.post('/api/admin/redemptions/:id/status', authRequired, adminRequired, (req, res) => {
+  const id = Number(req.params.id);
+  const { status } = req.body || {};
+  const valid = ['PROCESSING', 'APPROVED', 'COMPLETED', 'REJECTED', 'REFUNDED'];
+  if (!valid.includes(status)) return res.status(400).json({ error: 'Trạng thái không hợp lệ.' });
+
+  const r = db.prepare('SELECT * FROM redemptions WHERE id = ?').get(id);
+  if (!r) return res.status(404).json({ error: 'Không tìm thấy đơn đổi quà.' });
+
+  db.transaction(() => {
+    db.prepare('UPDATE redemptions SET status = ? WHERE id = ?').run(status, id);
+    if ((status === 'REJECTED' || status === 'REFUNDED') && !['REJECTED', 'REFUNDED'].includes(r.status)) {
+      creditUserTx(r.user_id, r.points_spent, 0, 'REFUND', `Hoàn ${r.points_spent} BP đơn ${r.code}`);
+      db.prepare('UPDATE rewards SET stock = stock + 1 WHERE id = ?').run(r.reward_id);
     }
+  })();
+
+  db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
+    req.user.id,
+    'REDEMPTION_STATUS',
+    `Đơn ${r.code} -> ${status}`
+  );
+  res.json({ message: `Cập nhật ${r.code} thành ${status}.` });
+});
+
+app.post('/api/admin/points/adjust', authRequired, adminRequired, (req, res) => {
+  const { userId, amount, reason } = req.body || {};
+  const delta = parseInt(amount, 10);
+  if (!userId || !Number.isInteger(delta) || delta === 0 || !reason) {
+    return res.status(400).json({ error: 'Cần chọn user, số điểm khác 0 và lý do.' });
   }
-  return localFallbackReply(userText);
-}
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(userId));
+  if (!target) return res.status(404).json({ error: 'User không tồn tại.' });
+  if (target.bp_balance + delta < 0) return res.status(400).json({ error: 'Số dư không thể âm.' });
 
-app.post("/api/chat/message", async (req, res) => {
-  const { sessionId, message } = req.body || {};
-  if (!sessionId || !message || !String(message).trim()) return res.status(400).json({ ok: false });
-  const text = String(message).trim();
-  if (text === ADMIN_SECRET) return res.json({ ok: true, adminUnlocked: true, adminToken: text });
-
-  const prevSession = appendMsg(sessionId, "customer", text);
-  const reply = await generateGeminiReply(prevSession.messages, text);
-  const session = appendMsg(sessionId, "bot", reply);
-  res.json({ ok: true, adminUnlocked: false, reply, session });
+  creditUserTx(target.id, delta, 0, 'ADMIN_ADJUST', `Admin (${reason}): ${delta > 0 ? '+' : ''}${delta} BP`);
+  db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
+    req.user.id,
+    'ADJUST_POINTS',
+    `User ${target.username}: ${delta} BP (${reason})`
+  );
+  res.json({ message: 'Đã điều chỉnh điểm.' });
 });
 
-app.get("/api/chat/session/:sessionId", (req, res) => {
-  const db = readStore();
-  res.json({ ok: true, session: db.sessions[req.params.sessionId] || { sessionId: req.params.sessionId, messages: [] } });
+app.post('/api/admin/tasks', authRequired, adminRequired, (req, res) => {
+  const { title, description, category, rewardBp, verificationType } = req.body || {};
+  if (!title || !rewardBp) return res.status(400).json({ error: 'Thiếu tiêu đề hoặc điểm thưởng.' });
+  db.prepare(`
+    INSERT INTO tasks (title, description, category, reward_bp, reward_xp, verification_type)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(
+    String(title).slice(0, 120),
+    String(description || 'Nhiệm vụ BINZONE').slice(0, 500),
+    ['DAILY', 'SOCIAL', 'GAMING', 'SPECIAL'].includes(category) ? category : 'DAILY',
+    Math.max(1, parseInt(rewardBp, 10)),
+    25,
+    verificationType === 'PROOF' ? 'PROOF' : 'AUTO'
+  );
+  res.status(201).json({ message: 'Đã thêm nhiệm vụ mới.' });
 });
 
-app.get("/api/admin/sessions", (req, res) => {
-  if (req.headers["x-admin-code"] !== ADMIN_SECRET) return res.status(401).json({ ok: false });
-  const q = (req.query.q || "").toLowerCase().trim();
-  const sessions = Object.values(readStore().sessions)
-    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
-    .filter((s) => !q || s.customerLabel.toLowerCase().includes(q) || s.messages.some((m) => m.text.toLowerCase().includes(q)));
-  res.json({ ok: true, sessions });
-});
-
-app.post("/api/admin/sessions/:sessionId/reply", (req, res) => {
-  if (req.headers["x-admin-code"] !== ADMIN_SECRET) return res.status(401).json({ ok: false });
-  const { text } = req.body || {};
-  if (!text || !String(text).trim()) return res.status(400).json({ ok: false });
-  const session = appendMsg(req.params.sessionId, "admin", String(text).trim());
-  res.json({ ok: true, session });
-});
-
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
+// Phục vụ giao diện single-file index.html
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.listen(PORT, () => {
-  console.log(`OkiniFood Gemini Server running at http://localhost:${PORT} (Primary: ${GEMINI_MODEL}, Fallback: ${GEMINI_FALLBACK_MODEL})`);
+  console.log(`BINZONE server running at http://localhost:${PORT}`);
 });

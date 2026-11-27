@@ -3,297 +3,477 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OkiniFood — Customer Support Hub</title>
+  <title>BINZONE — Play Tasks. Earn Points. Claim Rewards.</title>
   <style>
     :root {
-      --cream: #FBF8F1;
-      --indigo: #2B2E6B;
-      --crimson: #C82829;
-      --text: #22243A;
-      --muted: #5F627A;
-      --border: rgba(43, 46, 107, 0.14);
+      --bg: #050816;
+      --card: rgba(13, 21, 48, 0.82);
+      --border: rgba(56, 189, 248, 0.22);
+      --cyan: #00f0ff;
+      --purple: #8b5cf6;
+      --pink: #ec4899;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background-color: var(--cream);
+      background: radial-gradient(circle at 15% 15%, rgba(0,240,255,0.12), transparent 40%),
+                  radial-gradient(circle at 85% 20%, rgba(139,92,246,0.15), transparent 45%),
+                  var(--bg);
       color: var(--text);
       min-height: 100vh;
-      overflow-x: hidden;
-      background-image:
-        radial-gradient(circle at 100% 150%, var(--cream) 24%, rgba(43,46,107,0.035) 25%, rgba(43,46,107,0.035) 28%, var(--cream) 29%, var(--cream) 36%, rgba(43,46,107,0.035) 36%, rgba(43,46,107,0.035) 40%, transparent 40%),
-        radial-gradient(circle at 0 150%, var(--cream) 24%, rgba(43,46,107,0.035) 25%, rgba(43,46,107,0.035) 28%, var(--cream) 29%, var(--cream) 36%, rgba(43,46,107,0.035) 36%, rgba(43,46,107,0.035) 40%, transparent 40%),
-        radial-gradient(circle at 50% 100%, rgba(43,46,107,0.035) 10%, var(--cream) 11%, var(--cream) 23%, rgba(43,46,107,0.035) 24%, rgba(43,46,107,0.035) 30%, var(--cream) 31%, var(--cream) 43%, rgba(43,46,107,0.035) 44%, rgba(43,46,107,0.035) 50%, var(--cream) 51%, var(--cream) 63%, rgba(43,46,107,0.035) 64%, rgba(43,46,107,0.035) 71%, transparent 71%);
-      background-size: 80px 40px;
     }
-    #sakura { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
-    .sakura-btn {
-      position: fixed; top: 16px; right: 16px; z-index: 20;
-      background: #fff; border: 1px solid var(--border); color: var(--indigo);
-      padding: 8px 14px; border-radius: 999px; font-weight: 600; cursor: pointer;
+    .glass {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
-    .main {
-      position: relative; z-index: 5; min-height: 100vh;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 32px 20px; text-align: center;
-    }
-    .logo-box {
-      display: inline-flex; align-items: center; gap: 14px;
-      background: rgba(255,255,255,0.82); border: 1px solid var(--border);
-      padding: 16px 26px; border-radius: 22px; margin-bottom: 36px;
-    }
-    .circle-icon {
-      width: 56px; height: 56px; border-radius: 50%; background: var(--indigo);
-      display: flex; align-items: center; justify-content: center;
-    }
-    .brand-title { font-size: 36px; font-weight: 800; line-height: 1.05; }
-    .brand-title span:first-child { color: var(--indigo); }
-    .brand-title span:last-child { color: var(--crimson); }
-    .brand-sub { font-size: 13px; color: var(--indigo); font-weight: 600; margin-top: 4px; }
-    .brand-sub i { color: var(--muted); font-weight: 400; }
-    .actions { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 320px; }
     .btn {
-      display: flex; align-items: center; justify-content: center; gap: 10px;
-      padding: 16px 24px; border-radius: 14px; font-size: 17px; font-weight: 700;
-      text-decoration: none; cursor: pointer; border: 2px solid transparent; transition: 0.2s;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      color: #040711;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: transform 0.15s, filter 0.15s;
     }
-    .btn-web { background: #fff; color: var(--indigo); border-color: var(--indigo); }
-    .btn-web:hover { background: var(--indigo); color: #fff; }
-    .btn-chat { background: var(--crimson); color: #fff; }
-    .btn-chat:hover { opacity: 0.92; }
-
-    .modal {
-      position: fixed; inset: 0; background: rgba(20,22,48,0.45);
-      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 40;
+    .btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn-outline {
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 14px;
+      cursor: pointer;
     }
-    .modal.open { display: flex; }
-    .box {
-      width: 100%; max-width: 540px; height: min(85vh, 680px);
-      background: #fff; border-radius: 20px; display: flex; flex-direction: column; overflow: hidden;
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(148,163,184,0.25);
+      background: rgba(2,6,23,0.85);
+      color: var(--text);
+      margin-top: 6px;
     }
-    .admin-box { max-width: 900px; }
-    .box-head {
-      background: var(--indigo); color: #fff; padding: 14px 18px;
-      display: flex; justify-content: space-between; align-items: center; font-weight: 700;
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px; }
+    .grid { display: grid; gap: 16px; }
+    .grid-4 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(0,240,255,0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(0,240,255,0.3);
     }
-    .close-x { background: rgba(255,255,255,0.18); border: none; color: #fff; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; }
-    .msgs { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: #FAF8F3; text-align: left; }
-    .m { max-width: 84%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.5; white-space: pre-line; }
-    .m.bot, .m.admin { align-self: flex-start; background: #fff; border: 1px solid var(--border); }
-    .m.admin { border-color: var(--crimson); background: #FFF5F5; }
-    .m.customer { align-self: flex-end; background: var(--indigo); color: #fff; }
-    .bar { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); background: #fff; }
-    .bar input { flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
-    .bar button { padding: 0 18px; border: none; border-radius: 10px; background: var(--crimson); color: #fff; font-weight: 700; cursor: pointer; }
-    .admin-grid { flex: 1; display: grid; grid-template-columns: 280px 1fr; overflow: hidden; }
-    @media (max-width: 700px) { .admin-grid { grid-template-columns: 1fr; } }
-    .s-list { border-right: 1px solid var(--border); overflow-y: auto; background: var(--cream); }
-    .s-item { padding: 12px; border-bottom: 1px solid var(--border); cursor: pointer; text-align: left; }
-    .s-item.active { background: #fff; border-left: 4px solid var(--crimson); }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 99;
+      padding: 12px 18px; border-radius: 12px; font-weight: 600;
+      background: #0f172a; border: 1px solid var(--cyan); color: var(--cyan);
+      display: none;
+    }
   </style>
 </head>
 <body>
-  <canvas id="sakura"></canvas>
-  <button class="sakura-btn" id="sakuraBtn">🌸 Hoa anh đào: Bật</button>
-
-  <main class="main">
-    <div class="logo-box">
-      <div class="circle-icon">
-        <svg width="34" height="34" viewBox="0 0 100 100" fill="none">
-          <g fill="#FBF8F1">
-            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" />
-            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" transform="rotate(72 50 50)" />
-            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" transform="rotate(144 50 50)" />
-            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" transform="rotate(216 50 50)" />
-            <path d="M50 10 C57 22, 62 34, 50 46 C38 34, 43 22, 50 10 Z" transform="rotate(288 50 50)" />
-          </g>
-          <circle cx="50" cy="50" r="6" fill="#C82829" />
-        </svg>
-      </div>
-      <div style="text-align:left;">
-        <div class="brand-title"><span>Okini</span><span>Food</span></div>
-        <div class="brand-sub">オオキニ食品 <i>Japan, since 2017</i></div>
-      </div>
-    </div>
-
-    <div class="actions">
-      <a href="https://okinifood.vn/" target="_blank" rel="noopener noreferrer" class="btn btn-web">🌐 Web chính</a>
-      <button type="button" id="openChat" class="btn btn-chat">💬 AI Chatbot</button>
-    </div>
-  </main>
-
-  <div class="modal" id="chatModal">
-    <div class="box">
-      <div class="box-head">
-        <span>OkiniFood Gemini AI</span>
-        <button class="close-x" id="closeChat">✕</button>
-      </div>
-      <div class="msgs" id="chatMsgs"></div>
-      <form class="bar" id="chatForm">
-        <input type="text" id="chatInput" placeholder="Hỏi Gemini về sản phẩm, giá HRC hoặc hỗ trợ..." autocomplete="off" />
-        <button type="submit">Gửi</button>
-      </form>
-    </div>
-  </div>
-
-  <div class="modal" id="adminModal">
-    <div class="box admin-box">
-      <div class="box-head" style="background:var(--crimson);">
-        <span>Admin — Lịch sử & Chat trực tiếp với khách</span>
-        <button class="close-x" id="closeAdmin">✕</button>
-      </div>
-      <div class="admin-grid">
-        <div class="s-list" id="adminSessions"></div>
-        <div style="display:flex; flex-direction:column; overflow:hidden;">
-          <div class="msgs" id="adminMsgs"></div>
-          <form class="bar" id="adminReplyForm" style="display:none;">
-            <input type="text" id="adminReplyInput" placeholder="Nhắn tin cho khách hàng..." autocomplete="off" />
-            <button type="submit" style="background:var(--indigo);">Gửi</button>
-          </form>
-        </div>
-      </div>
-    </div>
-  </div>
+  <div id="toast" class="toast"></div>
+  <div id="app" class="container"></div>
 
   <script>
-    const canvas = document.getElementById('sakura');
-    const ctx = canvas.getContext('2d');
-    let w = canvas.width = innerWidth, h = canvas.height = innerHeight, run = true;
-    addEventListener('resize', () => { w = canvas.width = innerWidth; h = canvas.height = innerHeight; });
-    const petals = Array.from({ length: 36 }, () => ({
-      x: Math.random() * w, y: Math.random() * h, r: 6 + Math.random() * 8,
-      vy: 0.9 + Math.random() * 1.3, vx: -0.5 + Math.random(), a: Math.random() * 6, va: (Math.random() - 0.5) * 0.03
-    }));
-    (function loop() {
-      if (run) {
-        ctx.clearRect(0, 0, w, h);
-        for (const p of petals) {
-          p.y += p.vy; p.x += p.vx + Math.sin(p.y * 0.01) * 0.4; p.a += p.va;
-          if (p.y > h + 20) { p.y = -15; p.x = Math.random() * w; }
-          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
-          ctx.fillStyle = 'rgba(247, 178, 194, 0.72)';
-          ctx.beginPath();
-          ctx.moveTo(0, -p.r);
-          ctx.bezierCurveTo(p.r, -p.r * 0.8, p.r, p.r * 0.5, 0, p.r);
-          ctx.bezierCurveTo(-p.r, p.r * 0.5, -p.r, -p.r * 0.8, 0, -p.r);
-          ctx.fill(); ctx.restore();
-        }
-      }
-      requestAnimationFrame(loop);
-    })();
-    document.getElementById('sakuraBtn').onclick = () => {
-      run = !run;
-      if (!run) ctx.clearRect(0, 0, w, h);
-      document.getElementById('sakuraBtn').textContent = run ? '🌸 Hoa anh đào: Bật' : '🌸 Hoa anh đào: Tắt';
+    const state = {
+      token: localStorage.getItem('bz_token') || '',
+      user: null,
+      tab: 'dashboard',
+      authMode: 'login',
+      tasks: [],
+      rewards: [],
+      leaderboard: [],
+      transactions: [],
+      redemptions: [],
+      admin: null
     };
 
-    const sessionId = localStorage.getItem('okini_sid') || ('s_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
-    localStorage.setItem('okini_sid', sessionId);
-    let adminCode = '', activeSession = null;
+    const logoSvg = `
+      <svg width="36" height="36" viewBox="0 0 64 64" fill="none">
+        <polygon points="32,2 60,18 60,46 32,62 4,46 4,18" fill="#091026" stroke="#00f0ff" stroke-width="3"/>
+        <path d="M22 17H36C41 17 44 20 44 24C44 27 42 29 39 30C43 31 45 34 45 38C45 43 41 46 36 46H22V17ZM28 28H34C36.5 28 38 26.8 38 24.8C38 22.8 36.5 21.8 34 21.8H28V28ZM28 41H35C37.5 41 39 39.7 39 37.5C39 35.3 37.5 34 35 34H28V41Z" fill="#00f0ff"/>
+      </svg>
+    `;
 
-    const chatModal = document.getElementById('chatModal');
-    const adminModal = document.getElementById('adminModal');
-    const chatMsgs = document.getElementById('chatMsgs');
-    const chatInput = document.getElementById('chatInput');
-
-    function addMsg(el, sender, text) {
-      const d = document.createElement('div');
-      d.className = 'm ' + sender;
-      d.textContent = text;
-      el.appendChild(d);
-      el.scrollTop = el.scrollHeight;
+    function toast(msg, isErr = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.borderColor = isErr ? '#fb7185' : '#00f0ff';
+      el.style.color = isErr ? '#fda4af' : '#00f0ff';
+      el.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
     }
 
-    async function loadChat() {
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        ...opts,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}),
+          ...(opts.headers || {})
+        }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Lỗi hệ thống');
+      return data;
+    }
+
+    async function loadAll() {
+      if (!state.token) { render(); return; }
       try {
-        const r = await fetch('/api/chat/session/' + encodeURIComponent(sessionId));
-        const j = await r.json();
-        chatMsgs.innerHTML = '';
-        if (!j.session.messages.length) addMsg(chatMsgs, 'bot', 'Konnichiwa! Chào mừng đến với OkiniFood Gemini AI.');
-        else j.session.messages.forEach(m => addMsg(chatMsgs, m.sender, m.text));
-      } catch {
-        if (!chatMsgs.children.length) addMsg(chatMsgs, 'bot', 'Konnichiwa! Chào mừng đến với OkiniFood Gemini AI.');
+        const me = await api('/api/me');
+        state.user = me.user;
+        state.transactions = me.transactions;
+        state.redemptions = me.redemptions;
+
+        if (state.user.mustChangePassword) { render(); return; }
+
+        const [tRes, rRes, lRes] = await Promise.all([
+          api('/api/tasks'),
+          api('/api/rewards'),
+          api('/api/leaderboard')
+        ]);
+        state.tasks = tRes.tasks;
+        state.rewards = rRes.rewards;
+        state.leaderboard = lRes.leaderboard;
+
+        if (state.user.role === 'ADMIN') {
+          state.admin = await api('/api/admin/overview');
+        }
+      } catch (e) {
+        state.token = '';
+        localStorage.removeItem('bz_token');
+        state.user = null;
+      }
+      render();
+    }
+
+    async function handleAuth(e) {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        if (state.authMode === 'login') {
+          const data = await api('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ identifier: f.identifier.value, password: f.password.value })
+          });
+          state.token = data.token;
+          localStorage.setItem('bz_token', data.token);
+          toast('Đăng nhập thành công!');
+        } else {
+          const data = await api('/api/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({
+              username: f.username.value,
+              email: f.email.value,
+              password: f.password.value,
+              confirmPassword: f.confirmPassword.value,
+              referralCode: f.referralCode.value
+            })
+          });
+          state.token = data.token;
+          localStorage.setItem('bz_token', data.token);
+          toast('Tạo tài khoản BINZONE thành công!');
+        }
+        await loadAll();
+      } catch (err) {
+        toast(err.message, true);
       }
     }
 
-    document.getElementById('openChat').onclick = () => { chatModal.classList.add('open'); loadChat(); chatInput.focus(); };
-    document.getElementById('closeChat').onclick = () => chatModal.classList.remove('open');
-    document.getElementById('closeAdmin').onclick = () => adminModal.classList.remove('open');
-
-    document.getElementById('chatForm').onsubmit = async (e) => {
+    async function handleForceChangePassword(e) {
       e.preventDefault();
-      const text = chatInput.value.trim();
-      if (!text) return;
-      chatInput.value = '';
-      if (text !== '190120001505200028032000') addMsg(chatMsgs, 'customer', text);
+      const f = e.target;
       try {
-        const r = await fetch('/api/chat/message', {
+        await api('/api/auth/change-password', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId, message: text })
+          body: JSON.stringify({
+            currentPassword: f.currentPassword.value,
+            newPassword: f.newPassword.value,
+            confirmNewPassword: f.confirmNewPassword.value
+          })
         });
-        const j = await r.json();
-        if (j.adminUnlocked) {
-          adminCode = j.adminToken;
-          chatModal.classList.remove('open');
-          adminModal.classList.add('open');
-          refreshAdmin();
-          return;
-        }
-        if (j.reply) addMsg(chatMsgs, 'bot', j.reply);
-      } catch {
-        if (text === '190120001505200028032000') {
-          adminCode = text;
-          chatModal.classList.remove('open');
-          adminModal.classList.add('open');
-        }
+        toast('Đã đổi mật khẩu quản trị viên!');
+        await loadAll();
+      } catch (err) {
+        toast(err.message, true);
       }
-    };
-
-    async function refreshAdmin() {
-      if (!adminCode) return;
-      const r = await fetch('/api/admin/sessions', { headers: { 'x-admin-code': adminCode } });
-      const j = await r.json();
-      if (!j.ok) return;
-      const list = document.getElementById('adminSessions');
-      list.innerHTML = '';
-      j.sessions.forEach(s => {
-        const div = document.createElement('div');
-        div.className = 's-item' + (s.sessionId === activeSession ? ' active' : '');
-        const last = s.messages[s.messages.length - 1]?.text || '';
-        div.innerHTML = `<b>${s.customerLabel}</b><div style="font-size:12px;color:#5f627a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${last}</div>`;
-        div.onclick = () => { activeSession = s.sessionId; renderAdminMessages(s); refreshAdmin(); };
-        list.appendChild(div);
-        if (s.sessionId === activeSession) renderAdminMessages(s);
-      });
     }
 
-    function renderAdminMessages(s) {
-      const box = document.getElementById('adminMsgs');
-      box.innerHTML = '';
-      s.messages.forEach(m => addMsg(box, m.sender, `[${m.sender}] ${m.text}`));
-      document.getElementById('adminReplyForm').style.display = 'flex';
+    async function claimTask(taskId, needProof) {
+      let proof = '';
+      if (needProof) {
+        proof = prompt('Nhập bằng chứng / ID tài khoản để xác minh nhiệm vụ:') || '';
+        if (!proof.trim()) return;
+      }
+      try {
+        const res = await api(`/api/tasks/${taskId}/claim`, { method: 'POST', body: JSON.stringify({ proof }) });
+        toast(res.message);
+        await loadAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
     }
 
-    document.getElementById('adminReplyForm').onsubmit = async (e) => {
-      e.preventDefault();
-      if (!activeSession) return;
-      const inp = document.getElementById('adminReplyInput');
-      const text = inp.value.trim();
-      if (!text) return;
-      inp.value = '';
-      await fetch('/api/admin/sessions/' + encodeURIComponent(activeSession) + '/reply', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-code': adminCode },
-        body: JSON.stringify({ text })
-      });
-      refreshAdmin();
-    };
+    async function dailyCheckin() {
+      try {
+        const res = await api('/api/checkin', { method: 'POST' });
+        toast(res.message);
+        await loadAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
 
-    setInterval(() => {
-      if (chatModal.classList.contains('open')) loadChat();
-      if (adminModal.classList.contains('open')) refreshAdmin();
-    }, 3500);
+    async function redeemReward(rewardId, title, costBp) {
+      if (!confirm(`Xác nhận đổi "${title}" với giá ${costBp.toLocaleString()} BP?`)) return;
+      const deliveryInfo = prompt('Nhập thông tin nhận thưởng (Roblox username / ID Quân Huy / Ví nhận tiền):') || '';
+      if (!deliveryInfo.trim()) return;
+      try {
+        const res = await api('/api/redemptions', {
+          method: 'POST',
+          body: JSON.stringify({ rewardId, deliveryInfo })
+        });
+        toast(res.message);
+        await loadAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    function logout() {
+      state.token = '';
+      state.user = null;
+      localStorage.removeItem('bz_token');
+      render();
+    }
+
+    function renderAuth() {
+      return `
+        <div style="max-width:440px;margin:50px auto" class="glass" >
+          <div style="padding:28px">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+              ${logoSvg}
+              <div>
+                <h1 style="font-size:24px;letter-spacing:1px;color:#00f0ff">BINZONE</h1>
+                <p style="font-size:11px;color:#94a3b8;letter-spacing:1.5px">PLAY TASKS. EARN POINTS. CLAIM REWARDS.</p>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin:18px 0">
+              <button class="${state.authMode==='login'?'btn':'btn-outline'}" style="flex:1" onclick="state.authMode='login';render()">Đăng nhập</button>
+              <button class="${state.authMode==='register'?'btn':'btn-outline'}" style="flex:1" onclick="state.authMode='register';render()">Đăng ký</button>
+            </div>
+            <form onsubmit="handleAuth(event)">
+              ${state.authMode === 'login' ? `
+                <label style="font-size:13px;color:#cbd5e1">Username hoặc Email</label>
+                <input name="identifier" required placeholder="Nhập username hoặc email" />
+                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:12px">Mật khẩu</label>
+                <input name="password" type="password" required placeholder="••••••••" />
+              ` : `
+                <label style="font-size:13px;color:#cbd5e1">Username</label>
+                <input name="username" required placeholder="vd: player_vip" />
+                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:10px">Email</label>
+                <input name="email" type="email" required placeholder="you@example.com" />
+                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:10px">Mật khẩu (tối thiểu 8 ký tự)</label>
+                <input name="password" type="password" required />
+                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:10px">Xác nhận mật khẩu</label>
+                <input name="confirmPassword" type="password" required />
+                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:10px">Mã giới thiệu (tùy chọn)</label>
+                <input name="referralCode" placeholder="vd: BZDEMO88" />
+              `}
+              <button class="btn" style="width:100%;margin-top:18px">${state.authMode==='login'?'Vào BINZONE':'Tạo tài khoản & Vào Dashboard'}</button>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderForcePassword() {
+      return `
+        <div style="max-width:440px;margin:60px auto;padding:28px" class="glass">
+          <span class="badge">BẢO MẬT ADMIN</span>
+          <h2 style="margin:10px 0 6px">Bắt buộc đổi mật khẩu lần đầu</h2>
+          <p style="font-size:13px;color:#94a3b8;margin-bottom:16px">Tài khoản <b>${state.user.username}</b> phải đổi mật khẩu khởi tạo trước khi sử dụng bảng quản trị.</p>
+          <form onsubmit="handleForceChangePassword(event)">
+            <label style="font-size:13px">Mật khẩu hiện tại</label>
+            <input name="currentPassword" type="password" required />
+            <label style="font-size:13px;display:block;margin-top:10px">Mật khẩu mới (>= 8 ký tự)</label>
+            <input name="newPassword" type="password" required />
+            <label style="font-size:13px;display:block;margin-top:10px">Nhập lại mật khẩu mới</label>
+            <input name="confirmNewPassword" type="password" required />
+            <button class="btn" style="width:100%;margin-top:16px">Cập nhật mật khẩu</button>
+          </form>
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (!state.token || !state.user) { app.innerHTML = renderAuth(); return; }
+      if (state.user.mustChangePassword) { app.innerHTML = renderForcePassword(); return; }
+
+      const u = state.user;
+      app.innerHTML = `
+        <header class="glass" style="padding:14px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px">
+          <div style="display:flex;align-items:center;gap:12px">
+            ${logoSvg}
+            <div>
+              <strong style="font-size:18px;color:#00f0ff">BINZONE</strong>
+              <div style="font-size:12px;color:#94a3b8">@${u.username} • LVL ${u.levelInfo.level} (${u.levelInfo.rankTitle})</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="badge" style="font-size:13px;padding:6px 12px">${u.bpBalance.toLocaleString()} BP</span>
+            <button class="btn-outline" onclick="dailyCheckin()">Điểm danh (${u.streak}d)</button>
+            <button class="btn-outline" onclick="logout()">Đăng xuất</button>
+          </div>
+        </header>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px">
+          ${['dashboard','tasks','shop','leaderboard','history'].map(t => `
+            <button class="${state.tab===t?'btn':'btn-outline'}" onclick="state.tab='${t}';render()">
+              ${{dashboard:'Dashboard',tasks:'Nhiệm vụ',shop:'Đổi quà',leaderboard:'BXH',history:'Lịch sử'}[t]}
+            </button>
+          `).join('')}
+          ${u.role === 'ADMIN' ? `<button class="${state.tab==='admin'?'btn':'btn-outline'}" onclick="state.tab='admin';render()">Admin</button>` : ''}
+        </div>
+
+        ${state.tab === 'dashboard' ? `
+          <div class="grid grid-4" style="margin-bottom:18px">
+            <div class="glass" style="padding:18px"><div style="color:#94a3b8;font-size:12px">SỐ DƯ HIỆN TẠI</div><div style="font-size:26px;font-weight:800;color:#00f0ff;margin-top:4px">${u.bpBalance.toLocaleString()} BP</div></div>
+            <div class="glass" style="padding:18px"><div style="color:#94a3b8;font-size:12px">TỔNG BP ĐÃ KIẾM</div><div style="font-size:26px;font-weight:800;color:#a78bfa;margin-top:4px">${u.totalEarned.toLocaleString()} BP</div></div>
+            <div class="glass" style="padding:18px"><div style="color:#94a3b8;font-size:12px">CẤP ĐỘ & XP</div><div style="font-size:26px;font-weight:800;color:#34d399;margin-top:4px">LVL ${u.levelInfo.level} <span style="font-size:13px;color:#94a3b8">(${u.xp} XP)</span></div></div>
+            <div class="glass" style="padding:18px"><div style="color:#94a3b8;font-size:12px">MÃ GIỚI THIỆU</div><div style="font-size:20px;font-weight:800;color:#f472b6;margin-top:6px">${u.referralCode}</div></div>
+          </div>
+          <div class="glass" style="padding:20px">
+            <h3 style="margin-bottom:12px">Giao dịch gần đây</h3>
+            ${state.transactions.length ? state.transactions.map(tx => `
+              <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:14px">
+                <div><strong>${tx.description}</strong> <span style="color:#94a3b8;font-size:12px">(${tx.created_at})</span></div>
+                <strong style="color:${tx.amount>=0?'#34d399':'#fb7185'}">${tx.amount>=0?'+':''}${tx.amount} BP</strong>
+              </div>
+            `).join('') : '<p style="color:#94a3b8">Chưa có giao dịch.</p>'}
+          </div>
+        ` : ''}
+
+        ${state.tab === 'tasks' ? `
+          <div class="grid grid-3">
+            ${state.tasks.map(t => `
+              <div class="glass" style="padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+                <div>
+                  <span class="badge">${t.category} • ${t.verification_type}</span>
+                  <h3 style="margin:8px 0 6px">${t.title}</h3>
+                  <p style="font-size:13px;color:#94a3b8">${t.description}</p>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between">
+                  <strong style="color:#00f0ff">+${t.reward_bp} BP</strong>
+                  ${t.userStatus === 'AVAILABLE'
+                    ? `<button class="btn" onclick="claimTask(${t.id}, ${t.verification_type==='PROOF'})">${t.verification_type==='PROOF'?'Gửi minh chứng':'Nhận ngay'}</button>`
+                    : `<span class="badge">${t.userStatus}</span>`}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${state.tab === 'shop' ? `
+          <div class="grid grid-3">
+            ${state.rewards.map(r => `
+              <div class="glass" style="padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+                <div>
+                  <span class="badge">${r.category} • Kho: ${r.stock}</span>
+                  <h3 style="margin:8px 0 4px">${r.title}</h3>
+                  <div style="color:#a78bfa;font-weight:700;font-size:14px;margin-bottom:6px">${r.denomination}</div>
+                  <p style="font-size:12px;color:#94a3b8">${r.note}</p>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between">
+                  <strong style="color:#00f0ff">${r.cost_bp.toLocaleString()} BP</strong>
+                  <button class="btn" ${r.stock<=0||u.bpBalance<r.cost_bp?'disabled':''} onclick="redeemReward(${r.id}, '${r.title.replace(/'/g,"\\'")}', ${r.cost_bp})">Đổi quà</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${state.tab === 'leaderboard' ? `
+          <div class="glass" style="padding:20px">
+            <h3 style="margin-bottom:12px">Bảng xếp hạng người chơi</h3>
+            ${state.leaderboard.map(row => `
+              <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12)">
+                <div><strong>#${row.rank} ${row.username}</strong> <span style="color:#94a3b8;font-size:12px">• LVL ${row.levelInfo.level} • Chuỗi ${row.streak}d</span></div>
+                <strong style="color:#00f0ff">${row.total_earned.toLocaleString()} BP</strong>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${state.tab === 'history' ? `
+          <div class="glass" style="padding:20px">
+            <h3 style="margin-bottom:12px">Đơn đổi thưởng của bạn</h3>
+            ${state.redemptions.length ? state.redemptions.map(rd => `
+              <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:14px">
+                <div><strong>${rd.code}</strong> — ${rd.reward_title} (${rd.delivery_info})</div>
+                <span class="badge">${rd.status} • -${rd.points_spent} BP</span>
+              </div>
+            `).join('') : '<p style="color:#94a3b8">Chưa có đơn đổi thưởng nào.</p>'}
+          </div>
+        ` : ''}
+
+        ${state.tab === 'admin' && u.role === 'ADMIN' && state.admin ? `
+          <div class="grid grid-2">
+            <div class="glass" style="padding:18px">
+              <h3 style="margin-bottom:10px">Duyệt bằng chứng nhiệm vụ (${state.admin.pendingClaims.length})</h3>
+              ${state.admin.pendingClaims.map(c => `
+                <div style="padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:13px">
+                  <div><strong>${c.username}</strong> — ${c.task_title} (+${c.reward_bp} BP)</div>
+                  <div style="color:#94a3b8;margin:4px 0">Minh chứng: ${c.proof}</div>
+                  <button class="btn" style="padding:6px 12px;font-size:12px" onclick="reviewClaim(${c.id}, true)">Duyệt</button>
+                  <button class="btn-outline" style="padding:6px 12px;font-size:12px" onclick="reviewClaim(${c.id}, false)">Từ chối</button>
+                </div>
+              `).join('') || '<p style="color:#94a3b8;font-size:13px">Không có yêu cầu chờ duyệt.</p>'}
+            </div>
+
+            <div class="glass" style="padding:18px">
+              <h3 style="margin-bottom:10px">Quản lý đơn đổi quà</h3>
+              ${state.admin.redemptions.map(r => `
+                <div style="padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:13px">
+                  <div><strong>${r.code}</strong> (${r.username}) — ${r.reward_title} [${r.status}]</div>
+                  <div style="color:#94a3b8;margin:4px 0">Nhận: ${r.delivery_info}</div>
+                  <button class="btn-outline" style="padding:5px 10px;font-size:12px" onclick="setRedemptionStatus(${r.id}, 'COMPLETED')">Hoàn tất</button>
+                  <button class="btn-outline" style="padding:5px 10px;font-size:12px" onclick="setRedemptionStatus(${r.id}, 'REFUNDED')">Hoàn BP</button>
+                </div>
+              `).join('') || '<p style="color:#94a3b8;font-size:13px">Chưa có đơn.</p>'}
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    async function reviewClaim(id, approved) {
+      await api(`/api/admin/claims/${id}/review`, { method: 'POST', body: JSON.stringify({ approved }) });
+      toast('Đã xử lý.');
+      await loadAll();
+    }
+
+    async function setRedemptionStatus(id, status) {
+      await api(`/api/admin/redemptions/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
+      toast('Đã cập nhật trạng thái đơn.');
+      await loadAll();
+    }
+
+    loadAll();
   </script>
 </body>
 </html>

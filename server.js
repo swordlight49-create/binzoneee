@@ -9,17 +9,15 @@ const PORT = process.env.PORT || 3000;
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const ADMIN_USER = process.env.ADMIN_USERNAME || 'binlightad';
 const ADMIN_INIT_PASS = process.env.ADMIN_INITIAL_PASSWORD || '19012013';
+const DEFAULT_BOSS_MAX_HP = 1000000000; // 1 tỷ máu
 
 app.use(express.json({ limit: '500kb' }));
-
-// Bảo mật header cơ bản
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   next();
 });
 
-// Khởi tạo SQLite database (lưu persistent trên đĩa)
 const db = new Database(path.join(__dirname, 'binzone.db'));
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -42,28 +40,24 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
-  CREATE TABLE IF NOT EXISTS tasks (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL,
-    category TEXT NOT NULL,
-    reward_bp INTEGER NOT NULL,
-    reward_xp INTEGER NOT NULL DEFAULT 25,
-    verification_type TEXT NOT NULL DEFAULT 'AUTO',
-    is_active INTEGER NOT NULL DEFAULT 1
+  CREATE TABLE IF NOT EXISTS boss_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL,
+    week_key TEXT NOT NULL,
+    max_hp INTEGER NOT NULL,
+    current_hp INTEGER NOT NULL,
+    total_hits INTEGER NOT NULL DEFAULT 0,
+    last_reset_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
-  CREATE TABLE IF NOT EXISTS task_claims (
+  CREATE TABLE IF NOT EXISTS boss_attacks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    week_key TEXT NOT NULL,
     user_id INTEGER NOT NULL,
-    task_id INTEGER NOT NULL,
-    claim_key TEXT NOT NULL,
-    proof TEXT,
-    status TEXT NOT NULL DEFAULT 'COMPLETED',
+    damage_dealt INTEGER NOT NULL DEFAULT 1,
+    bp_earned INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    UNIQUE(user_id, task_id, claim_key),
-    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
-    FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
   CREATE TABLE IF NOT EXISTS rewards (
@@ -72,7 +66,7 @@ db.exec(`
     category TEXT NOT NULL,
     denomination TEXT NOT NULL,
     cost_bp INTEGER NOT NULL,
-    stock INTEGER NOT NULL DEFAULT 20,
+    stock INTEGER NOT NULL DEFAULT 25,
     note TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1
   );
@@ -85,6 +79,7 @@ db.exec(`
     points_spent INTEGER NOT NULL,
     delivery_info TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'PENDING',
+    admin_note TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY(reward_id) REFERENCES rewards(id)
@@ -110,10 +105,39 @@ db.exec(`
   );
 `);
 
+// Khóa tuần theo chuẩn ISO (YYYY-Www) để reset Boss hàng tuần
+function getCurrentWeekKey(date = new Date()) {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+function syncWeeklyBoss() {
+  const weekKey = getCurrentWeekKey();
+  const boss = db.prepare('SELECT * FROM boss_state WHERE id = 1').get();
+  if (!boss) {
+    db.prepare(`
+      INSERT INTO boss_state (id, name, week_key, max_hp, current_hp, total_hits)
+      VALUES (1, 'BINLIGHT OVERLORD', ?, ?, ?, 0)
+    `).run(weekKey, DEFAULT_BOSS_MAX_HP, DEFAULT_BOSS_MAX_HP);
+    return db.prepare('SELECT * FROM boss_state WHERE id = 1').get();
+  }
+  if (boss.week_key !== weekKey) {
+    db.prepare(`
+      UPDATE boss_state
+      SET week_key = ?, current_hp = max_hp, total_hits = 0, last_reset_at = datetime('now')
+      WHERE id = 1
+    `).run(weekKey);
+    return db.prepare('SELECT * FROM boss_state WHERE id = 1').get();
+  }
+  return boss;
+}
+
 function calcLevel(xp) {
   const level = Math.max(1, Math.floor(Math.sqrt(Math.max(0, xp) / 50)) + 1);
-  const currentFloor = Math.pow(level - 1, 2) * 50;
-  const nextFloor = Math.pow(level, 2) * 50;
   let rankTitle = 'Beginner';
   if (level >= 30) rankTitle = 'BINZONE Elite';
   else if (level >= 20) rankTitle = 'Legend';
@@ -121,10 +145,9 @@ function calcLevel(xp) {
   else if (level >= 10) rankTitle = 'Expert';
   else if (level >= 5) rankTitle = 'Challenger';
   else if (level >= 2) rankTitle = 'Explorer';
-  return { level, rankTitle, xp, currentFloor, nextFloor };
+  return { level, rankTitle, xp };
 }
 
-// Khởi tạo tài khoản ADMIN bắt buộc từ server (băm mật khẩu & ép đổi mật khẩu lần đầu)
 function ensureAdminAccount() {
   const hash = bcrypt.hashSync(ADMIN_INIT_PASS, 10);
   const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(ADMIN_USER);
@@ -136,55 +159,43 @@ function ensureAdminAccount() {
   }
 }
 
-// Seed dữ liệu mẫu ban đầu nếu bảng rỗng
 function seedInitialData() {
-  const taskCount = db.prepare('SELECT COUNT(*) AS c FROM tasks').get().c;
-  if (taskCount === 0) {
-    const insertTask = db.prepare(`
-      INSERT INTO tasks (title, description, category, reward_bp, reward_xp, verification_type)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-    [
-      ['[DEMO] Điểm danh nhiệm vụ ngày', 'Xác nhận hoạt động trong ngày để nhận ngay BIN Points.', 'DAILY', 60, 25, 'AUTO'],
-      ['[DEMO] Khám phá cửa hàng phần thưởng', 'Kiểm tra danh sách Robux, Tiền mặt và Quân Huy.', 'DAILY', 50, 20, 'AUTO'],
-      ['[DEMO] Tham gia cộng đồng BINZONE', 'Nhập tên tài khoản mạng xã hội/Discord để xác minh.', 'SOCIAL', 150, 50, 'PROOF'],
-      ['[DEMO] Hoàn thành trận đấu thử thách', 'Chơi game đối tác và gửi ID/ảnh xác nhận kết quả.', 'GAMING', 250, 80, 'PROOF'],
-      ['[DEMO] Sự kiện đặc biệt BINZONE 2.0', 'Nhận thưởng sự kiện ra mắt giới hạn thời gian.', 'SPECIAL', 300, 100, 'AUTO']
-    ].forEach((t) => insertTask.run(...t));
-  }
+  syncWeeklyBoss();
 
   const rewardCount = db.prepare('SELECT COUNT(*) AS c FROM rewards').get().c;
   if (rewardCount === 0) {
-    const insertReward = db.prepare(`
+    const ins = db.prepare(`
       INSERT INTO rewards (title, category, denomination, cost_bp, stock, note)
       VALUES (?, ?, ?, ?, ?, ?)
     `);
     [
-      ['[DEMO] 50 Robux', 'ROBUX', '50 Robux', 700, 30, 'Tùy tình trạng kho & xác minh tài khoản Roblox.'],
-      ['[DEMO] 100 Robux', 'ROBUX', '100 Robux', 1350, 20, 'Tùy tình trạng kho & xác minh tài khoản Roblox.'],
-      ['[DEMO] 400 Robux', 'ROBUX', '400 Robux', 5200, 10, 'Tùy tình trạng kho & xác minh tài khoản Roblox.'],
-      ['[DEMO] Tiền mặt 50.000 VNĐ / $2 USD', 'MONEY', '50,000 VND / $2', 2000, 50, 'Tỷ giá tham khảo 1,000 BP = 25,000 VND ($1).'],
-      ['[DEMO] Tiền mặt 200.000 VNĐ / $8 USD', 'MONEY', '200,000 VND / $8', 7800, 15, 'Admin duyệt chi trả theo quy định.'],
-      ['[DEMO] 20 Quân Huy', 'QUAN_HUY', '20 Quân Huy', 450, 40, 'Cần nhập chính xác ID/OpenID Garena.'],
-      ['[DEMO] 100 Quân Huy', 'QUAN_HUY', '100 Quân Huy', 2100, 20, 'Cần nhập chính xác ID/OpenID Garena.'],
-      ['[DEMO] Huy hiệu VIP BINZONE', 'EXCLUSIVE', 'VIP 30 Ngày', 1000, 999, 'Đặc quyền hiển thị VIP trên hồ sơ.']
-    ].forEach((r) => insertReward.run(...r));
+      ['[DEMO] 100 Robux Pack', 'ROBUX', '100 Robux', 500, 50, 'Tùy kho quà & xác minh tài khoản Roblox.'],
+      ['[DEMO] 400 Robux Pro', 'ROBUX', '400 Robux', 1800, 30, 'Tùy kho quà & xác minh tài khoản Roblox.'],
+      ['[DEMO] 800 Robux Vault', 'ROBUX', '800 Robux', 3400, 15, 'Tùy kho quà & xác minh tài khoản Roblox.'],
+      ['[DEMO] 2.500 Robux Mega', 'ROBUX', '2,500 Robux', 9800, 5, 'Mệnh giá cao — Admin kiểm duyệt kỹ trước khi giao.'],
+      ['[DEMO] Tiền mặt 100.000 VNĐ / $4', 'MONEY', '100,000 VND / $4 USD', 2500, 40, 'Hỗ trợ chuyển khoản / ví điện tử / PayPal.'],
+      ['[DEMO] Tiền mặt 500.000 VNĐ / $20', 'MONEY', '500,000 VND / $20 USD', 11500, 12, 'Mệnh giá cao — cần xác nhận thông tin nhận tiền.'],
+      ['[DEMO] Tiền mặt 1.000.000 VNĐ / $40', 'MONEY', '1,000,000 VND / $40 USD', 22000, 5, 'Mệnh giá siêu cấp cho người cày Boss tích cực.'],
+      ['[DEMO] 100 Quân Huy', 'QUAN_HUY', '100 Quân Huy', 650, 40, 'Nhập chính xác ID / OpenID Garena.'],
+      ['[DEMO] 500 Quân Huy', 'QUAN_HUY', '500 Quân Huy', 3100, 15, 'Nhập chính xác ID / OpenID Garena.'],
+      ['[DEMO] 1.000 Quân Huy', 'QUAN_HUY', '1,000 Quân Huy', 5900, 8, 'Mệnh giá Quân Huy cao cấp.'],
+      ['[DEMO] Thẻ VIP BINZONE 90 Ngày', 'EXCLUSIVE', 'VIP 90 Ngày', 2200, 999, 'Đặc quyền hiển thị VIP & ưu tiên xử lý đơn.']
+    ].forEach((r) => ins.run(...r));
   }
 
-  const demoUser = db.prepare('SELECT id FROM users WHERE username = ?').get('CyberHunter_Demo');
-  if (!demoUser) {
-    const passHash = bcrypt.hashSync('DemoUser#2026', 10);
+  const demo = db.prepare('SELECT id FROM users WHERE username = ?').get('BossSlayer_Demo');
+  if (!demo) {
+    const hash = bcrypt.hashSync('DemoPass#2026', 10);
     db.prepare(`
       INSERT INTO users (username, email, password_hash, role, bp_balance, total_earned, xp, streak, referral_code)
-      VALUES ('CyberHunter_Demo', 'demo@binzone.local', ?, 'USER', 2450, 3200, 950, 5, 'BZDEMO88')
-    `).run(passHash);
+      VALUES ('BossSlayer_Demo', 'bossslayer@binzone.local', ?, 'USER', 3200, 4500, 1200, 4, 'BZBOSS99')
+    `).run(hash);
   }
 }
 
 ensureAdminAccount();
 seedInitialData();
 
-// Ký & xác thực token phiên đăng nhập
 function signToken(payload) {
   const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 7 * 86400000 })).toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
@@ -195,9 +206,7 @@ function verifyToken(token) {
   if (!token || !token.includes('.')) return null;
   const [body, sig] = token.split('.');
   const expected = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
-  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
-    return null;
-  }
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
   const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
   if (!data.exp || data.exp < Date.now()) return null;
   return data;
@@ -208,43 +217,33 @@ function authRequired(req, res, next) {
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
   const decoded = verifyToken(token);
   if (!decoded) return res.status(401).json({ error: 'Vui lòng đăng nhập.' });
-
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(decoded.uid);
   if (!user) return res.status(401).json({ error: 'Tài khoản không tồn tại.' });
   if (user.status !== 'ACTIVE') return res.status(403).json({ error: 'Tài khoản đang bị tạm khóa.' });
-
   req.user = user;
   next();
 }
 
 function adminRequired(req, res, next) {
-  if (req.user.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Chỉ Quản trị viên mới có quyền truy cập.' });
-  }
+  if (req.user.role !== 'ADMIN') return res.status(403).json({ error: 'Chỉ Admin mới có quyền truy cập.' });
   if (req.user.must_change_password) {
-    return res.status(428).json({ error: 'Bạn phải đổi mật khẩu quản trị viên lần đầu trước khi thao tác.' });
+    return res.status(428).json({ error: 'Bạn phải đổi mật khẩu quản trị viên ở lần đăng nhập đầu tiên.' });
   }
   next();
 }
 
 function creditUserTx(userId, bp, xp, type, description) {
-  const runTx = db.transaction(() => {
+  return db.transaction(() => {
     const u = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
     const nextBp = Math.max(0, u.bp_balance + bp);
     const nextEarned = bp > 0 ? u.total_earned + bp : u.total_earned;
     const nextXp = Math.max(0, u.xp + xp);
-    db.prepare(`
-      UPDATE users SET bp_balance = ?, total_earned = ?, xp = ? WHERE id = ?
-    `).run(nextBp, nextEarned, nextXp, userId);
-
-    db.prepare(`
-      INSERT INTO transactions (user_id, type, amount, balance_after, description)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(userId, type, bp, nextBp, description);
-
+    db.prepare('UPDATE users SET bp_balance = ?, total_earned = ?, xp = ? WHERE id = ?').run(nextBp, nextEarned, nextXp, userId);
+    db.prepare('INSERT INTO transactions (user_id, type, amount, balance_after, description) VALUES (?, ?, ?, ?, ?)').run(
+      userId, type, bp, nextBp, description
+    );
     return db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
-  });
-  return runTx();
+  })();
 }
 
 function publicUser(u) {
@@ -264,7 +263,7 @@ function publicUser(u) {
   };
 }
 
-// --- AUTH ROUTES ---
+// --- AUTH ---
 app.post('/api/auth/register', (req, res) => {
   const { username, email, password, confirmPassword, referralCode } = req.body || {};
   if (!username || !/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
@@ -276,43 +275,35 @@ app.post('/api/auth/register', (req, res) => {
   if (!password || password.length < 8 || password !== confirmPassword) {
     return res.status(400).json({ error: 'Mật khẩu tối thiểu 8 ký tự và xác nhận phải khớp.' });
   }
-
   const dup = db.prepare('SELECT id FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)').get(username, email);
   if (dup) return res.status(409).json({ error: 'Username hoặc Email đã tồn tại.' });
 
   const hash = bcrypt.hashSync(password, 10);
-  const myRefCode = 'BZ' + crypto.randomBytes(3).toString('hex').toUpperCase();
+  const myRef = 'BZ' + crypto.randomBytes(3).toString('hex').toUpperCase();
   const referrer = referralCode ? db.prepare('SELECT id FROM users WHERE referral_code = ?').get(String(referralCode).toUpperCase()) : null;
 
-  const info = db.prepare(`
-    INSERT INTO users (username, email, password_hash, role, referral_code)
-    VALUES (?, ?, ?, 'USER', ?)
-  `).run(username, email.toLowerCase(), hash, myRefCode);
+  const info = db.prepare(
+    'INSERT INTO users (username, email, password_hash, role, referral_code) VALUES (?, ?, ?, ?, ?)'
+  ).run(username, email.toLowerCase(), hash, 'USER', myRef);
 
   if (referrer) {
-    creditUserTx(referrer.id, 150, 40, 'REFERRAL', `Thưởng giới thiệu bạn mới: ${username}`);
+    creditUserTx(referrer.id, 150, 40, 'REFERRAL', `Giới thiệu bạn mới: ${username}`);
     creditUserTx(info.lastInsertRowid, 100, 30, 'REFERRAL', 'Thưởng đăng ký qua mã giới thiệu');
   }
 
   const created = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
-  const token = signToken({ uid: created.id, role: created.role });
-  res.status(201).json({ token, user: publicUser(created) });
+  res.status(201).json({ token: signToken({ uid: created.id, role: created.role }), user: publicUser(created) });
 });
 
 app.post('/api/auth/login', (req, res) => {
   const { identifier, password } = req.body || {};
   if (!identifier || !password) return res.status(400).json({ error: 'Nhập tài khoản và mật khẩu.' });
-
   const user = db.prepare('SELECT * FROM users WHERE lower(username) = lower(?) OR lower(email) = lower(?)').get(identifier, identifier);
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-    return res.status(401).json({ error: 'Thông tin đăng nhập không chính xác.' });
+    return res.status(401).json({ error: 'Sai tài khoản hoặc mật khẩu.' });
   }
-  if (user.status !== 'ACTIVE') {
-    return res.status(403).json({ error: 'Tài khoản đã bị khóa.' });
-  }
-
-  const token = signToken({ uid: user.id, role: user.role });
-  res.json({ token, user: publicUser(user) });
+  if (user.status !== 'ACTIVE') return res.status(403).json({ error: 'Tài khoản đã bị khóa.' });
+  res.json({ token: signToken({ uid: user.id, role: user.role }), user: publicUser(user) });
 });
 
 app.post('/api/auth/change-password', authRequired, (req, res) => {
@@ -323,14 +314,11 @@ app.post('/api/auth/change-password', authRequired, (req, res) => {
   if (!newPassword || newPassword.length < 8 || newPassword !== confirmNewPassword) {
     return res.status(400).json({ error: 'Mật khẩu mới tối thiểu 8 ký tự và phải khớp.' });
   }
-
   const nextHash = bcrypt.hashSync(newPassword, 10);
   db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?').run(nextHash, req.user.id);
   if (req.user.role === 'ADMIN') {
     db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
-      req.user.id,
-      'ADMIN_PASSWORD_CHANGED',
-      'Đổi mật khẩu quản trị viên thành công'
+      req.user.id, 'ADMIN_PASSWORD_CHANGED', 'Đổi mật khẩu quản trị viên lần đầu'
     );
   }
   const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
@@ -338,76 +326,91 @@ app.post('/api/auth/change-password', authRequired, (req, res) => {
 });
 
 app.get('/api/me', authRequired, (req, res) => {
-  const txList = db.prepare('SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 25').all(req.user.id);
+  const boss = syncWeeklyBoss();
+  const myDamage = db.prepare(
+    'SELECT COALESCE(SUM(damage_dealt), 0) AS dmg, COUNT(*) AS hits FROM boss_attacks WHERE user_id = ? AND week_key = ?'
+  ).get(req.user.id, boss.week_key);
+  const transactions = db.prepare('SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 25').all(req.user.id);
   const redemptions = db.prepare(`
-    SELECT r.*, rw.title AS reward_title
-    FROM redemptions r JOIN rewards rw ON r.reward_id = rw.id
+    SELECT r.*, rw.title AS reward_title FROM redemptions r JOIN rewards rw ON r.reward_id = rw.id
     WHERE r.user_id = ? ORDER BY r.id DESC LIMIT 20
   `).all(req.user.id);
-  res.json({ user: publicUser(req.user), transactions: txList, redemptions });
+  res.json({ user: publicUser(req.user), myBossStats: myDamage, transactions, redemptions });
 });
 
-// --- TASKS & DAILY CHECKIN ---
-app.get('/api/tasks', authRequired, (req, res) => {
-  const today = new Date().toISOString().slice(0, 10);
-  const tasks = db.prepare('SELECT * FROM tasks WHERE is_active = 1').all();
-  const claims = db.prepare('SELECT task_id, claim_key, status FROM task_claims WHERE user_id = ?').all(req.user.id);
+// --- 1B HP WEEKLY BOSS (1 CLICK = 1 DAMAGE + 1 BP) ---
+app.get('/api/boss', authRequired, (req, res) => {
+  const boss = syncWeeklyBoss();
+  const topAttackers = db.prepare(`
+    SELECT u.id, u.username, SUM(ba.damage_dealt) AS total_damage, SUM(ba.bp_earned) AS total_bp
+    FROM boss_attacks ba JOIN users u ON ba.user_id = u.id
+    WHERE ba.week_key = ?
+    GROUP BY u.id
+    ORDER BY total_damage DESC
+    LIMIT 10
+  `).all(boss.week_key);
 
-  const mapped = tasks.map((t) => {
-    const key = t.category === 'DAILY' ? today : 'ONCE';
-    const claim = claims.find((c) => c.task_id === t.id && c.claim_key === key);
-    return { ...t, userStatus: claim ? claim.status : 'AVAILABLE' };
-  });
-  res.json({ tasks: mapped });
+  const myStats = db.prepare(
+    'SELECT COALESCE(SUM(damage_dealt), 0) AS total_damage, COUNT(*) AS hits FROM boss_attacks WHERE user_id = ? AND week_key = ?'
+  ).get(req.user.id, boss.week_key);
+
+  res.json({ boss, topAttackers, myStats });
 });
 
-app.post('/api/tasks/:id/claim', authRequired, (req, res) => {
-  const taskId = Number(req.params.id);
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ? AND is_active = 1').get(taskId);
-  if (!task) return res.status(404).json({ error: 'Không tìm thấy nhiệm vụ.' });
+app.post('/api/boss/attack', authRequired, (req, res) => {
+  try {
+    const payload = db.transaction(() => {
+      const boss = syncWeeklyBoss();
+      if (boss.current_hp <= 0) {
+        throw new Error('Boss tuần này đã bị hạ gục! Chờ reset tuần mới hoặc Admin reset.');
+      }
 
-  const today = new Date().toISOString().slice(0, 10);
-  const claimKey = task.category === 'DAILY' ? today : 'ONCE';
-  const proof = req.body?.proof ? String(req.body.proof).slice(0, 300) : '';
+      const nextHp = boss.current_hp - 1;
+      const nextHits = boss.total_hits + 1;
+      db.prepare('UPDATE boss_state SET current_hp = ?, total_hits = ? WHERE id = 1').run(nextHp, nextHits);
 
-  const dup = db.prepare('SELECT id FROM task_claims WHERE user_id = ? AND task_id = ? AND claim_key = ?').get(req.user.id, taskId, claimKey);
-  if (dup) return res.status(409).json({ error: 'Bạn đã nhận hoặc gửi nhiệm vụ này rồi.' });
+      db.prepare(`
+        INSERT INTO boss_attacks (week_key, user_id, damage_dealt, bp_earned)
+        VALUES (?, ?, 1, 1)
+      `).run(boss.week_key, req.user.id);
 
-  if (task.verification_type === 'PROOF' && !proof.trim()) {
-    return res.status(400).json({ error: 'Nhiệm vụ này cần nhập bằng chứng/ID xác minh.' });
+      const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+      const nextBp = u.bp_balance + 1;
+      const nextEarned = u.total_earned + 1;
+      const nextXp = u.xp + 1;
+      db.prepare('UPDATE users SET bp_balance = ?, total_earned = ?, xp = ? WHERE id = ?').run(nextBp, nextEarned, nextXp, req.user.id);
+
+      // Ghi log giao dịch mỗi 25 cú đánh hoặc khi hạ gục Boss để tránh phình bảng quá nhanh
+      if (nextBp % 25 === 0 || nextHp === 0) {
+        db.prepare(`
+          INSERT INTO transactions (user_id, type, amount, balance_after, description)
+          VALUES (?, 'BOSS_CLICK', 25, ?, ?)
+        `).run(req.user.id, nextBp, `Tích lũy đánh Boss ${boss.name} (${nextHp === 0 ? 'Hạ Boss!' : '+25 cú đánh'})`);
+      }
+
+      const updatedBoss = db.prepare('SELECT * FROM boss_state WHERE id = 1').get();
+      const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+      return { boss: updatedBoss, user: publicUser(updatedUser) };
+    })();
+
+    res.json({ damage: 1, bpEarned: 1, ...payload });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
-
-  if (task.verification_type === 'AUTO') {
-    db.prepare(`
-      INSERT INTO task_claims (user_id, task_id, claim_key, proof, status)
-      VALUES (?, ?, ?, 'AUTO_VERIFIED', 'COMPLETED')
-    `).run(req.user.id, taskId, claimKey);
-    const updatedUser = creditUserTx(req.user.id, task.reward_bp, task.reward_xp, 'TASK', `Hoàn thành: ${task.title}`);
-    return res.json({ status: 'COMPLETED', message: `Nhận +${task.reward_bp} BP!`, user: publicUser(updatedUser) });
-  }
-
-  db.prepare(`
-    INSERT INTO task_claims (user_id, task_id, claim_key, proof, status)
-    VALUES (?, ?, ?, ?, 'PENDING')
-  `).run(req.user.id, taskId, claimKey, proof);
-  res.status(202).json({ status: 'PENDING', message: 'Đã gửi bằng chứng, chờ Admin duyệt.' });
 });
 
 app.post('/api/checkin', authRequired, (req, res) => {
   const today = new Date().toISOString().slice(0, 10);
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  if (req.user.last_checkin_date === today) {
-    return res.status(409).json({ error: 'Hôm nay bạn đã điểm danh rồi.' });
-  }
+  if (req.user.last_checkin_date === today) return res.status(409).json({ error: 'Hôm nay bạn đã điểm danh.' });
 
   const schedule = [50, 75, 100, 125, 175, 250, 500];
   const nextStreak = req.user.last_checkin_date === yesterday ? req.user.streak + 1 : 1;
-  const dayIdx = (nextStreak - 1) % 7;
-  const rewardBp = schedule[dayIdx];
+  const rewardBp = schedule[(nextStreak - 1) % 7];
 
   db.prepare('UPDATE users SET streak = ?, last_checkin_date = ? WHERE id = ?').run(nextStreak, today, req.user.id);
-  const updatedUser = creditUserTx(req.user.id, rewardBp, 30, 'CHECKIN', `Điểm danh ngày ${dayIdx + 1} (Chuỗi ${nextStreak} ngày)`);
-  res.json({ message: `Điểm danh thành công! +${rewardBp} BP`, user: publicUser(updatedUser) });
+  const updated = creditUserTx(req.user.id, rewardBp, 30, 'CHECKIN', `Điểm danh chuỗi ${nextStreak} ngày`);
+  res.json({ message: `Điểm danh thành công! +${rewardBp} BP`, user: publicUser(updated) });
 });
 
 // --- REWARDS & REDEMPTION ---
@@ -419,17 +422,17 @@ app.get('/api/rewards', authRequired, (req, res) => {
 app.post('/api/redemptions', authRequired, (req, res) => {
   const rewardId = Number(req.body?.rewardId);
   const deliveryInfo = String(req.body?.deliveryInfo || '').trim().slice(0, 200);
-  if (!deliveryInfo) return res.status(400).json({ error: 'Vui lòng nhập thông tin nhận thưởng (ID/Tài khoản).' });
+  if (!deliveryInfo) return res.status(400).json({ error: 'Nhập thông tin nhận thưởng (ID / Tài khoản).' });
 
   try {
-    const result = db.transaction(() => {
+    const out = db.transaction(() => {
       const reward = db.prepare('SELECT * FROM rewards WHERE id = ? AND is_active = 1').get(rewardId);
       if (!reward) throw new Error('Phần thưởng không tồn tại.');
       if (reward.stock <= 0) throw new Error('Phần thưởng đã hết hàng.');
 
-      const debit = db.prepare(`
-        UPDATE users SET bp_balance = bp_balance - ? WHERE id = ? AND bp_balance >= ?
-      `).run(reward.cost_bp, req.user.id, reward.cost_bp);
+      const debit = db.prepare('UPDATE users SET bp_balance = bp_balance - ? WHERE id = ? AND bp_balance >= ?').run(
+        reward.cost_bp, req.user.id, reward.cost_bp
+      );
       if (debit.changes === 0) throw new Error('Không đủ BIN Points.');
 
       db.prepare('UPDATE rewards SET stock = stock - 1 WHERE id = ? AND stock > 0').run(reward.id);
@@ -449,13 +452,12 @@ app.post('/api/redemptions', authRequired, (req, res) => {
       return { code, user: u };
     })();
 
-    res.status(201).json({ message: `Tạo yêu cầu đổi quà ${result.code} thành công!`, user: publicUser(result.user) });
+    res.status(201).json({ message: `Tạo đơn đổi quà ${out.code} thành công!`, user: publicUser(out.user) });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
 });
 
-// --- LEADERBOARD ---
 app.get('/api/leaderboard', authRequired, (req, res) => {
   const rows = db.prepare(`
     SELECT id, username, total_earned, xp, streak
@@ -465,51 +467,97 @@ app.get('/api/leaderboard', authRequired, (req, res) => {
   res.json({ leaderboard: rows });
 });
 
-// --- ADMIN ROUTES ---
+// --- EXPANDED ADMIN CONTROLS ---
 app.get('/api/admin/overview', authRequired, adminRequired, (req, res) => {
+  const boss = syncWeeklyBoss();
   const users = db.prepare('SELECT id, username, email, role, status, bp_balance, total_earned, streak FROM users ORDER BY id DESC').all();
-  const pendingClaims = db.prepare(`
-    SELECT tc.*, u.username, t.title AS task_title, t.reward_bp, t.reward_xp
-    FROM task_claims tc
-    JOIN users u ON tc.user_id = u.id
-    JOIN tasks t ON tc.task_id = t.id
-    WHERE tc.status = 'PENDING' ORDER BY tc.id ASC
-  `).all();
   const redemptions = db.prepare(`
     SELECT r.*, u.username, rw.title AS reward_title
-    FROM redemptions r
-    JOIN users u ON r.user_id = u.id
-    JOIN rewards rw ON r.reward_id = rw.id
+    FROM redemptions r JOIN users u ON r.user_id = u.id JOIN rewards rw ON r.reward_id = rw.id
     ORDER BY r.id DESC LIMIT 50
   `).all();
-  const logs = db.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 25').all();
-  res.json({ users, pendingClaims, redemptions, logs });
+  const logs = db.prepare('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 30').all();
+  res.json({ boss, users, redemptions, logs });
 });
 
-app.post('/api/admin/claims/:id/review', authRequired, adminRequired, (req, res) => {
-  const claimId = Number(req.params.id);
-  const { approved } = req.body || {};
-  const claim = db.prepare('SELECT * FROM task_claims WHERE id = ?').get(claimId);
-  if (!claim || claim.status !== 'PENDING') return res.status(404).json({ error: 'Không tìm thấy yêu cầu chờ duyệt.' });
+app.post('/api/admin/users/:id/control', authRequired, adminRequired, (req, res) => {
+  const targetId = Number(req.params.id);
+  const { status, role } = req.body || {};
+  if (targetId === req.user.id) return res.status(400).json({ error: 'Không thể tự khóa hoặc đổi quyền chính mình.' });
 
-  const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(claim.task_id);
-  if (approved) {
-    db.prepare("UPDATE task_claims SET status = 'COMPLETED' WHERE id = ?").run(claimId);
-    creditUserTx(claim.user_id, task.reward_bp, task.reward_xp, 'TASK', `Admin duyệt: ${task.title}`);
-  } else {
-    db.prepare("UPDATE task_claims SET status = 'REJECTED' WHERE id = ?").run(claimId);
-  }
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(targetId);
+  if (!target) return res.status(404).json({ error: 'Không tìm thấy user.' });
+
+  const nextStatus = ['ACTIVE', 'SUSPENDED'].includes(status) ? status : target.status;
+  const nextRole = ['USER', 'ADMIN'].includes(role) ? role : target.role;
+
+  db.prepare('UPDATE users SET status = ?, role = ? WHERE id = ?').run(nextStatus, nextRole, targetId);
   db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
-    req.user.id,
-    approved ? 'APPROVE_CLAIM' : 'REJECT_CLAIM',
-    `Claim #${claimId} của user #${claim.user_id}`
+    req.user.id, 'USER_CONTROL', `User ${target.username}: role=${nextRole}, status=${nextStatus}`
   );
-  res.json({ message: approved ? 'Đã duyệt thưởng.' : 'Đã từ chối.' });
+  res.json({ message: `Đã cập nhật ${target.username}.` });
+});
+
+app.post('/api/admin/points/adjust', authRequired, adminRequired, (req, res) => {
+  const userId = Number(req.body?.userId);
+  const amount = parseInt(req.body?.amount, 10);
+  const reason = String(req.body?.reason || '').trim();
+  if (!userId || !Number.isInteger(amount) || amount === 0 || !reason) {
+    return res.status(400).json({ error: 'Cần chọn user, số BP khác 0 và lý do.' });
+  }
+  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  if (!target) return res.status(404).json({ error: 'User không tồn tại.' });
+  if (target.bp_balance + amount < 0) return res.status(400).json({ error: 'Số dư BP không thể âm.' });
+
+  creditUserTx(userId, amount, 0, 'ADMIN_ADJUST', `Admin (${reason}): ${amount > 0 ? '+' : ''}${amount} BP`);
+  db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
+    req.user.id, 'ADJUST_BP', `User ${target.username}: ${amount > 0 ? '+' : ''}${amount} BP (${reason})`
+  );
+  res.json({ message: 'Đã điều chỉnh BP thành công.' });
+});
+
+app.post('/api/admin/boss/reset', authRequired, adminRequired, (req, res) => {
+  const customMaxHp = parseInt(req.body?.maxHp, 10);
+  const nextMaxHp = Number.isInteger(customMaxHp) && customMaxHp >= 1000 ? customMaxHp : DEFAULT_BOSS_MAX_HP;
+  const weekKey = getCurrentWeekKey();
+
+  db.prepare(`
+    UPDATE boss_state
+    SET week_key = ?, max_hp = ?, current_hp = ?, total_hits = 0, last_reset_at = datetime('now')
+    WHERE id = 1
+  `).run(weekKey, nextMaxHp, nextMaxHp);
+
+  db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
+    req.user.id, 'BOSS_RESET', `Reset Boss về ${nextMaxHp.toLocaleString()} HP`
+  );
+  res.json({ message: `Đã reset Boss về ${nextMaxHp.toLocaleString()} HP!` });
+});
+
+app.post('/api/admin/rewards', authRequired, adminRequired, (req, res) => {
+  const { title, category, denomination, costBp, stock, note } = req.body || {};
+  const cost = parseInt(costBp, 10);
+  const qty = parseInt(stock, 10);
+  if (!title || !denomination || !Number.isInteger(cost) || cost <= 0) {
+    return res.status(400).json({ error: 'Nhập đầy đủ tên, mệnh giá và giá BP hợp lệ.' });
+  }
+  const cat = ['ROBUX', 'MONEY', 'QUAN_HUY', 'EXCLUSIVE'].includes(category) ? category : 'EXCLUSIVE';
+  db.prepare('INSERT INTO rewards (title, category, denomination, cost_bp, stock, note) VALUES (?, ?, ?, ?, ?, ?)').run(
+    String(title).slice(0, 100),
+    cat,
+    String(denomination).slice(0, 80),
+    cost,
+    Number.isInteger(qty) && qty >= 0 ? qty : 20,
+    String(note || 'Phần thưởng BINZONE').slice(0, 250)
+  );
+  db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
+    req.user.id, 'ADD_REWARD', `Thêm quà ${title} (${denomination}) - ${cost} BP`
+  );
+  res.status(201).json({ message: 'Đã thêm phần thưởng mới vào shop.' });
 });
 
 app.post('/api/admin/redemptions/:id/status', authRequired, adminRequired, (req, res) => {
   const id = Number(req.params.id);
-  const { status } = req.body || {};
+  const { status, adminNote } = req.body || {};
   const valid = ['PROCESSING', 'APPROVED', 'COMPLETED', 'REJECTED', 'REFUNDED'];
   if (!valid.includes(status)) return res.status(400).json({ error: 'Trạng thái không hợp lệ.' });
 
@@ -517,62 +565,23 @@ app.post('/api/admin/redemptions/:id/status', authRequired, adminRequired, (req,
   if (!r) return res.status(404).json({ error: 'Không tìm thấy đơn đổi quà.' });
 
   db.transaction(() => {
-    db.prepare('UPDATE redemptions SET status = ? WHERE id = ?').run(status, id);
+    db.prepare('UPDATE redemptions SET status = ?, admin_note = ? WHERE id = ?').run(status, adminNote || r.admin_note, id);
     if ((status === 'REJECTED' || status === 'REFUNDED') && !['REJECTED', 'REFUNDED'].includes(r.status)) {
-      creditUserTx(r.user_id, r.points_spent, 0, 'REFUND', `Hoàn ${r.points_spent} BP đơn ${r.code}`);
+      creditUserTx(r.user_id, r.points_spent, 0, 'REFUND', `Hoàn ${r.points_spent} BP cho đơn ${r.code}`);
       db.prepare('UPDATE rewards SET stock = stock + 1 WHERE id = ?').run(r.reward_id);
     }
   })();
 
   db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
-    req.user.id,
-    'REDEMPTION_STATUS',
-    `Đơn ${r.code} -> ${status}`
+    req.user.id, 'REDEMPTION_UPDATE', `Đơn ${r.code} -> ${status}`
   );
-  res.json({ message: `Cập nhật ${r.code} thành ${status}.` });
+  res.json({ message: `Đã cập nhật ${r.code} thành ${status}.` });
 });
 
-app.post('/api/admin/points/adjust', authRequired, adminRequired, (req, res) => {
-  const { userId, amount, reason } = req.body || {};
-  const delta = parseInt(amount, 10);
-  if (!userId || !Number.isInteger(delta) || delta === 0 || !reason) {
-    return res.status(400).json({ error: 'Cần chọn user, số điểm khác 0 và lý do.' });
-  }
-  const target = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(userId));
-  if (!target) return res.status(404).json({ error: 'User không tồn tại.' });
-  if (target.bp_balance + delta < 0) return res.status(400).json({ error: 'Số dư không thể âm.' });
-
-  creditUserTx(target.id, delta, 0, 'ADMIN_ADJUST', `Admin (${reason}): ${delta > 0 ? '+' : ''}${delta} BP`);
-  db.prepare('INSERT INTO audit_logs (actor_id, action, detail) VALUES (?, ?, ?)').run(
-    req.user.id,
-    'ADJUST_POINTS',
-    `User ${target.username}: ${delta} BP (${reason})`
-  );
-  res.json({ message: 'Đã điều chỉnh điểm.' });
-});
-
-app.post('/api/admin/tasks', authRequired, adminRequired, (req, res) => {
-  const { title, description, category, rewardBp, verificationType } = req.body || {};
-  if (!title || !rewardBp) return res.status(400).json({ error: 'Thiếu tiêu đề hoặc điểm thưởng.' });
-  db.prepare(`
-    INSERT INTO tasks (title, description, category, reward_bp, reward_xp, verification_type)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(
-    String(title).slice(0, 120),
-    String(description || 'Nhiệm vụ BINZONE').slice(0, 500),
-    ['DAILY', 'SOCIAL', 'GAMING', 'SPECIAL'].includes(category) ? category : 'DAILY',
-    Math.max(1, parseInt(rewardBp, 10)),
-    25,
-    verificationType === 'PROOF' ? 'PROOF' : 'AUTO'
-  );
-  res.status(201).json({ message: 'Đã thêm nhiệm vụ mới.' });
-});
-
-// Phục vụ giao diện single-file index.html
-app.get('*', (req, res) => {
+app.get('*', (_req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.listen(PORT, () => {
-  console.log(`BINZONE server running at http://localhost:${PORT}`);
+  console.log(`BINZONE Boss Edition running at http://localhost:${PORT}`);
 });

@@ -1,7 +1,7 @@
 {
-  "name": "binzone-lite",
-  "version": "2.0.0",
-  "description": "BINZONE - Play Tasks. Earn Points. Claim Rewards. (3-file full-stack build)",
+  "name": "binzone-boss-edition",
+  "version": "2.1.0",
+  "description": "BINZONE by Binlight - 1B HP Weekly Boss Clicker, Expanded Admin Controls & High-Tier Reward Shop",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

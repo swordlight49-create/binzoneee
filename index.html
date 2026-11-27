@@ -7,18 +7,21 @@
   <style>
     :root {
       --bg: #050816;
-      --card: rgba(13, 21, 48, 0.82);
-      --border: rgba(56, 189, 248, 0.22);
+      --card: rgba(12, 20, 46, 0.85);
+      --border: rgba(0, 240, 255, 0.22);
       --cyan: #00f0ff;
       --purple: #8b5cf6;
       --pink: #ec4899;
-      --text: #f1f5f9;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --text: #f8fafc;
       --muted: #94a3b8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body {
-      background: radial-gradient(circle at 15% 15%, rgba(0,240,255,0.12), transparent 40%),
-                  radial-gradient(circle at 85% 20%, rgba(139,92,246,0.15), transparent 45%),
+      background: radial-gradient(circle at 15% 10%, rgba(0,240,255,0.14), transparent 38%),
+                  radial-gradient(circle at 85% 15%, rgba(139,92,246,0.18), transparent 42%),
+                  radial-gradient(circle at 50% 90%, rgba(236,72,153,0.10), transparent 45%),
                   var(--bg);
       color: var(--text);
       min-height: 100vh;
@@ -26,56 +29,103 @@
     .glass {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 18px;
       backdrop-filter: blur(12px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
     }
     .btn {
       background: linear-gradient(135deg, var(--cyan), var(--purple));
       color: #040711;
-      font-weight: 700;
+      font-weight: 800;
       border: none;
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 10px 16px;
       cursor: pointer;
-      transition: transform 0.15s, filter 0.15s;
+      transition: transform 0.12s, filter 0.15s;
     }
-    .btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-outline {
       background: rgba(255,255,255,0.05);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 9px 14px;
       cursor: pointer;
     }
+    .btn-boss {
+      background: linear-gradient(135deg, #f43f5e, #f59e0b);
+      color: #fff;
+      font-weight: 900;
+      font-size: 18px;
+      letter-spacing: 0.5px;
+      border: none;
+      border-radius: 16px;
+      padding: 18px 28px;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(244, 63, 94, 0.35);
+      transition: transform 0.08s;
+      user-select: none;
+    }
+    .btn-boss:active { transform: scale(0.95); }
     input, select {
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid rgba(148,163,184,0.25);
-      background: rgba(2,6,23,0.85);
+      background: rgba(2,6,23,0.9);
       color: var(--text);
       margin-top: 6px;
     }
-    .container { max-width: 1180px; margin: 0 auto; padding: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
     .grid { display: grid; gap: 16px; }
     .grid-4 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
-    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(275px, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); }
     .badge {
       display: inline-block;
-      padding: 3px 9px;
+      padding: 4px 10px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       background: rgba(0,240,255,0.14);
       color: var(--cyan);
       border: 1px solid rgba(0,240,255,0.3);
     }
+    .hp-track {
+      width: 100%;
+      height: 18px;
+      background: rgba(15, 23, 42, 0.95);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+    }
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ef4444, #f97316, #facc15);
+      transition: width 0.2s ease;
+    }
+    .reward-card {
+      position: relative;
+      overflow: hidden;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      border: 1px solid rgba(139, 92, 246, 0.35);
+    }
+    .reward-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--cyan), var(--purple), var(--pink));
+    }
     .toast {
       position: fixed; bottom: 20px; right: 20px; z-index: 99;
-      padding: 12px 18px; border-radius: 12px; font-weight: 600;
+      padding: 12px 18px; border-radius: 12px; font-weight: 700;
       background: #0f172a; border: 1px solid var(--cyan); color: var(--cyan);
       display: none;
     }
@@ -89,14 +139,16 @@
     const state = {
       token: localStorage.getItem('bz_token') || '',
       user: null,
-      tab: 'dashboard',
+      tab: 'boss',
+      shopCat: 'ALL',
       authMode: 'login',
-      tasks: [],
+      bossData: null,
       rewards: [],
       leaderboard: [],
       transactions: [],
       redemptions: [],
-      admin: null
+      admin: null,
+      attacking: false
     };
 
     const logoSvg = `
@@ -113,7 +165,7 @@
       el.style.color = isErr ? '#fda4af' : '#00f0ff';
       el.style.display = 'block';
       clearTimeout(toast._t);
-      toast._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+      toast._t = setTimeout(() => { el.style.display = 'none'; }, 3000);
     }
 
     async function api(url, opts = {}) {
@@ -137,15 +189,14 @@
         state.user = me.user;
         state.transactions = me.transactions;
         state.redemptions = me.redemptions;
-
         if (state.user.mustChangePassword) { render(); return; }
 
-        const [tRes, rRes, lRes] = await Promise.all([
-          api('/api/tasks'),
+        const [bRes, rRes, lRes] = await Promise.all([
+          api('/api/boss'),
           api('/api/rewards'),
           api('/api/leaderboard')
         ]);
-        state.tasks = tRes.tasks;
+        state.bossData = bRes;
         state.rewards = rRes.rewards;
         state.leaderboard = lRes.leaderboard;
 
@@ -160,33 +211,49 @@
       render();
     }
 
+    async function attackBoss() {
+      if (state.attacking) return;
+      state.attacking = true;
+      try {
+        const res = await api('/api/boss/attack', { method: 'POST' });
+        state.user = res.user;
+        state.bossData.boss = res.boss;
+        state.bossData.myStats.total_damage = (state.bossData.myStats.total_damage || 0) + 1;
+        state.bossData.myStats.hits = (state.bossData.myStats.hits || 0) + 1;
+        // Cập nhật nhanh thanh HP & số dư không cần reload toàn trang
+        const hpEl = document.getElementById('boss-hp-text');
+        const barEl = document.getElementById('boss-hp-bar');
+        const balEl = document.getElementById('header-bp');
+        const dmgEl = document.getElementById('my-boss-dmg');
+        if (hpEl) hpEl.textContent = `${res.boss.current_hp.toLocaleString()} / ${res.boss.max_hp.toLocaleString()} HP`;
+        if (barEl) barEl.style.width = `${Math.max(0, (res.boss.current_hp / res.boss.max_hp) * 100).toFixed(4)}%`;
+        if (balEl) balEl.textContent = `${res.user.bpBalance.toLocaleString()} BP`;
+        if (dmgEl) dmgEl.textContent = `${state.bossData.myStats.total_damage.toLocaleString()} DMG`;
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        state.attacking = false;
+      }
+    }
+
     async function handleAuth(e) {
       e.preventDefault();
       const f = e.target;
       try {
-        if (state.authMode === 'login') {
-          const data = await api('/api/auth/login', {
-            method: 'POST',
-            body: JSON.stringify({ identifier: f.identifier.value, password: f.password.value })
-          });
-          state.token = data.token;
-          localStorage.setItem('bz_token', data.token);
-          toast('Đăng nhập thành công!');
-        } else {
-          const data = await api('/api/auth/register', {
-            method: 'POST',
-            body: JSON.stringify({
+        const endpoint = state.authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+        const body = state.authMode === 'login'
+          ? { identifier: f.identifier.value, password: f.password.value }
+          : {
               username: f.username.value,
               email: f.email.value,
               password: f.password.value,
               confirmPassword: f.confirmPassword.value,
               referralCode: f.referralCode.value
-            })
-          });
-          state.token = data.token;
-          localStorage.setItem('bz_token', data.token);
-          toast('Tạo tài khoản BINZONE thành công!');
-        }
+            };
+        const data = await api(endpoint, { method: 'POST', body: JSON.stringify(body) });
+        state.token = data.token;
+        localStorage.setItem('bz_token', data.token);
+        toast(state.authMode === 'login' ? 'Đăng nhập thành công!' : 'Tạo tài khoản thành công!');
         await loadAll();
       } catch (err) {
         toast(err.message, true);
@@ -212,34 +279,17 @@
       }
     }
 
-    async function claimTask(taskId, needProof) {
-      let proof = '';
-      if (needProof) {
-        proof = prompt('Nhập bằng chứng / ID tài khoản để xác minh nhiệm vụ:') || '';
-        if (!proof.trim()) return;
-      }
-      try {
-        const res = await api(`/api/tasks/${taskId}/claim`, { method: 'POST', body: JSON.stringify({ proof }) });
-        toast(res.message);
-        await loadAll();
-      } catch (err) {
-        toast(err.message, true);
-      }
-    }
-
     async function dailyCheckin() {
       try {
         const res = await api('/api/checkin', { method: 'POST' });
         toast(res.message);
         await loadAll();
-      } catch (err) {
-        toast(err.message, true);
-      }
+      } catch (err) { toast(err.message, true); }
     }
 
-    async function redeemReward(rewardId, title, costBp) {
-      if (!confirm(`Xác nhận đổi "${title}" với giá ${costBp.toLocaleString()} BP?`)) return;
-      const deliveryInfo = prompt('Nhập thông tin nhận thưởng (Roblox username / ID Quân Huy / Ví nhận tiền):') || '';
+    async function redeemReward(rewardId, title, denomination, costBp) {
+      if (!confirm(`Đổi "${title}" (${denomination})\nGiá: ${costBp.toLocaleString()} BP\nXác nhận đổi thưởng?`)) return;
+      const deliveryInfo = prompt('Nhập thông tin nhận thưởng (Roblox username / ID Quân Huy / STK hoặc Ví nhận tiền):') || '';
       if (!deliveryInfo.trim()) return;
       try {
         const res = await api('/api/redemptions', {
@@ -248,9 +298,77 @@
         });
         toast(res.message);
         await loadAll();
-      } catch (err) {
-        toast(err.message, true);
-      }
+      } catch (err) { toast(err.message, true); }
+    }
+
+    // Admin actions
+    async function adminAdjustPoints(e) {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        const res = await api('/api/admin/points/adjust', {
+          method: 'POST',
+          body: JSON.stringify({ userId: f.userId.value, amount: f.amount.value, reason: f.reason.value })
+        });
+        toast(res.message);
+        f.reset();
+        await loadAll();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function adminControlUser(userId, status, role) {
+      try {
+        const res = await api(`/api/admin/users/${userId}/control`, {
+          method: 'POST',
+          body: JSON.stringify({ status, role })
+        });
+        toast(res.message);
+        await loadAll();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function adminResetBoss(customMax) {
+      try {
+        const res = await api('/api/admin/boss/reset', {
+          method: 'POST',
+          body: JSON.stringify({ maxHp: customMax || 1000000000 })
+        });
+        toast(res.message);
+        await loadAll();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function adminAddReward(e) {
+      e.preventDefault();
+      const f = e.target;
+      try {
+        const res = await api('/api/admin/rewards', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: f.title.value,
+            category: f.category.value,
+            denomination: f.denomination.value,
+            costBp: f.costBp.value,
+            stock: f.stock.value,
+            note: f.note.value
+          })
+        });
+        toast(res.message);
+        f.reset();
+        await loadAll();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    async function adminUpdateRedemption(id, status) {
+      const note = prompt('Ghi chú xử lý đơn (tùy chọn):') || '';
+      try {
+        const res = await api(`/api/admin/redemptions/${id}/status`, {
+          method: 'POST',
+          body: JSON.stringify({ status, adminNote: note })
+        });
+        toast(res.message);
+        await loadAll();
+      } catch (err) { toast(err.message, true); }
     }
 
     function logout() {
@@ -262,40 +380,38 @@
 
     function renderAuth() {
       return `
-        <div style="max-width:440px;margin:50px auto" class="glass" >
-          <div style="padding:28px">
-            <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
-              ${logoSvg}
-              <div>
-                <h1 style="font-size:24px;letter-spacing:1px;color:#00f0ff">BINZONE</h1>
-                <p style="font-size:11px;color:#94a3b8;letter-spacing:1.5px">PLAY TASKS. EARN POINTS. CLAIM REWARDS.</p>
-              </div>
+        <div style="max-width:440px;margin:50px auto;padding:28px" class="glass">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+            ${logoSvg}
+            <div>
+              <h1 style="font-size:24px;color:#00f0ff">BINZONE</h1>
+              <p style="font-size:11px;color:#94a3b8;letter-spacing:1.4px">PLAY TASKS. EARN POINTS. CLAIM REWARDS.</p>
             </div>
-            <div style="display:flex;gap:8px;margin:18px 0">
-              <button class="${state.authMode==='login'?'btn':'btn-outline'}" style="flex:1" onclick="state.authMode='login';render()">Đăng nhập</button>
-              <button class="${state.authMode==='register'?'btn':'btn-outline'}" style="flex:1" onclick="state.authMode='register';render()">Đăng ký</button>
-            </div>
-            <form onsubmit="handleAuth(event)">
-              ${state.authMode === 'login' ? `
-                <label style="font-size:13px;color:#cbd5e1">Username hoặc Email</label>
-                <input name="identifier" required placeholder="Nhập username hoặc email" />
-                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:12px">Mật khẩu</label>
-                <input name="password" type="password" required placeholder="••••••••" />
-              ` : `
-                <label style="font-size:13px;color:#cbd5e1">Username</label>
-                <input name="username" required placeholder="vd: player_vip" />
-                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:10px">Email</label>
-                <input name="email" type="email" required placeholder="you@example.com" />
-                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:10px">Mật khẩu (tối thiểu 8 ký tự)</label>
-                <input name="password" type="password" required />
-                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:10px">Xác nhận mật khẩu</label>
-                <input name="confirmPassword" type="password" required />
-                <label style="font-size:13px;color:#cbd5e1;display:block;margin-top:10px">Mã giới thiệu (tùy chọn)</label>
-                <input name="referralCode" placeholder="vd: BZDEMO88" />
-              `}
-              <button class="btn" style="width:100%;margin-top:18px">${state.authMode==='login'?'Vào BINZONE':'Tạo tài khoản & Vào Dashboard'}</button>
-            </form>
           </div>
+          <div style="display:flex;gap:8px;margin:18px 0">
+            <button class="${state.authMode==='login'?'btn':'btn-outline'}" style="flex:1" onclick="state.authMode='login';render()">Đăng nhập</button>
+            <button class="${state.authMode==='register'?'btn':'btn-outline'}" style="flex:1" onclick="state.authMode='register';render()">Đăng ký</button>
+          </div>
+          <form onsubmit="handleAuth(event)">
+            ${state.authMode === 'login' ? `
+              <label style="font-size:13px">Username hoặc Email</label>
+              <input name="identifier" required placeholder="Nhập tài khoản" />
+              <label style="font-size:13px;display:block;margin-top:12px">Mật khẩu</label>
+              <input name="password" type="password" required placeholder="••••••••" />
+            ` : `
+              <label style="font-size:13px">Username</label>
+              <input name="username" required placeholder="vd: player_vip" />
+              <label style="font-size:13px;display:block;margin-top:10px">Email</label>
+              <input name="email" type="email" required placeholder="you@example.com" />
+              <label style="font-size:13px;display:block;margin-top:10px">Mật khẩu (>= 8 ký tự)</label>
+              <input name="password" type="password" required />
+              <label style="font-size:13px;display:block;margin-top:10px">Xác nhận mật khẩu</label>
+              <input name="confirmPassword" type="password" required />
+              <label style="font-size:13px;display:block;margin-top:10px">Mã giới thiệu (tùy chọn)</label>
+              <input name="referralCode" placeholder="vd: BZBOSS99" />
+            `}
+            <button class="btn" style="width:100%;margin-top:18px">${state.authMode==='login'?'Đăng nhập':'Tạo tài khoản'}</button>
+          </form>
         </div>
       `;
     }
@@ -305,7 +421,7 @@
         <div style="max-width:440px;margin:60px auto;padding:28px" class="glass">
           <span class="badge">BẢO MẬT ADMIN</span>
           <h2 style="margin:10px 0 6px">Bắt buộc đổi mật khẩu lần đầu</h2>
-          <p style="font-size:13px;color:#94a3b8;margin-bottom:16px">Tài khoản <b>${state.user.username}</b> phải đổi mật khẩu khởi tạo trước khi sử dụng bảng quản trị.</p>
+          <p style="font-size:13px;color:#94a3b8;margin-bottom:16px">Tài khoản <b>${state.user.username}</b> phải đổi mật khẩu trước khi vào hệ thống quản trị.</p>
           <form onsubmit="handleForceChangePassword(event)">
             <label style="font-size:13px">Mật khẩu hiện tại</label>
             <input name="currentPassword" type="password" required />
@@ -313,7 +429,7 @@
             <input name="newPassword" type="password" required />
             <label style="font-size:13px;display:block;margin-top:10px">Nhập lại mật khẩu mới</label>
             <input name="confirmNewPassword" type="password" required />
-            <button class="btn" style="width:100%;margin-top:16px">Cập nhật mật khẩu</button>
+            <button class="btn" style="width:100%;margin-top:16px">Lưu mật khẩu mới</button>
           </form>
         </div>
       `;
@@ -325,94 +441,143 @@
       if (state.user.mustChangePassword) { app.innerHTML = renderForcePassword(); return; }
 
       const u = state.user;
+      const boss = state.bossData?.boss;
+      const hpPct = boss ? Math.max(0, (boss.current_hp / boss.max_hp) * 100) : 0;
+
+      const filteredRewards = state.shopCat === 'ALL'
+        ? state.rewards
+        : state.rewards.filter((r) => r.category === state.shopCat);
+
       app.innerHTML = `
-        <header class="glass" style="padding:14px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px">
+        <header class="glass" style="padding:14px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">
           <div style="display:flex;align-items:center;gap:12px">
             ${logoSvg}
             <div>
               <strong style="font-size:18px;color:#00f0ff">BINZONE</strong>
-              <div style="font-size:12px;color:#94a3b8">@${u.username} • LVL ${u.levelInfo.level} (${u.levelInfo.rankTitle})</div>
+              <div style="font-size:12px;color:#94a3b8">@${u.username} • LVL ${u.levelInfo.level} (${u.levelInfo.rankTitle}) • Role: <b>${u.role}</b></div>
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <span class="badge" style="font-size:13px;padding:6px 12px">${u.bpBalance.toLocaleString()} BP</span>
+            <span id="header-bp" class="badge" style="font-size:13px;padding:6px 12px">${u.bpBalance.toLocaleString()} BP</span>
             <button class="btn-outline" onclick="dailyCheckin()">Điểm danh (${u.streak}d)</button>
             <button class="btn-outline" onclick="logout()">Đăng xuất</button>
           </div>
         </header>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px">
-          ${['dashboard','tasks','shop','leaderboard','history'].map(t => `
-            <button class="${state.tab===t?'btn':'btn-outline'}" onclick="state.tab='${t}';render()">
-              ${{dashboard:'Dashboard',tasks:'Nhiệm vụ',shop:'Đổi quà',leaderboard:'BXH',history:'Lịch sử'}[t]}
-            </button>
+          ${[
+            ['boss', 'Đánh Boss Tuần (1B HP)'],
+            ['shop', 'Shop Đổi Thưởng'],
+            ['leaderboard', 'Bảng Xếp Hạng'],
+            ['history', 'Lịch Sử & Đơn']
+          ].map(([k, label]) => `
+            <button class="${state.tab===k?'btn':'btn-outline'}" onclick="state.tab='${k}';render()">${label}</button>
           `).join('')}
-          ${u.role === 'ADMIN' ? `<button class="${state.tab==='admin'?'btn':'btn-outline'}" onclick="state.tab='admin';render()">Admin</button>` : ''}
+          ${u.role === 'ADMIN' ? `<button class="${state.tab==='admin'?'btn':'btn-outline'}" onclick="state.tab='admin';render()">Admin Control</button>` : ''}
         </div>
 
-        ${state.tab === 'dashboard' ? `
-          <div class="grid grid-4" style="margin-bottom:18px">
-            <div class="glass" style="padding:18px"><div style="color:#94a3b8;font-size:12px">SỐ DƯ HIỆN TẠI</div><div style="font-size:26px;font-weight:800;color:#00f0ff;margin-top:4px">${u.bpBalance.toLocaleString()} BP</div></div>
-            <div class="glass" style="padding:18px"><div style="color:#94a3b8;font-size:12px">TỔNG BP ĐÃ KIẾM</div><div style="font-size:26px;font-weight:800;color:#a78bfa;margin-top:4px">${u.totalEarned.toLocaleString()} BP</div></div>
-            <div class="glass" style="padding:18px"><div style="color:#94a3b8;font-size:12px">CẤP ĐỘ & XP</div><div style="font-size:26px;font-weight:800;color:#34d399;margin-top:4px">LVL ${u.levelInfo.level} <span style="font-size:13px;color:#94a3b8">(${u.xp} XP)</span></div></div>
-            <div class="glass" style="padding:18px"><div style="color:#94a3b8;font-size:12px">MÃ GIỚI THIỆU</div><div style="font-size:20px;font-weight:800;color:#f472b6;margin-top:6px">${u.referralCode}</div></div>
-          </div>
-          <div class="glass" style="padding:20px">
-            <h3 style="margin-bottom:12px">Giao dịch gần đây</h3>
-            ${state.transactions.length ? state.transactions.map(tx => `
-              <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:14px">
-                <div><strong>${tx.description}</strong> <span style="color:#94a3b8;font-size:12px">(${tx.created_at})</span></div>
-                <strong style="color:${tx.amount>=0?'#34d399':'#fb7185'}">${tx.amount>=0?'+':''}${tx.amount} BP</strong>
+        ${state.tab === 'boss' && boss ? `
+          <div class="grid grid-2">
+            <div class="glass" style="padding:24px">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <span class="badge" style="background:rgba(244,63,94,0.18);color:#fda4af;border-color:rgba(244,63,94,0.4)">BOSS TUẦN: ${boss.week_key}</span>
+                <span style="font-size:12px;color:#94a3b8">Tự động reset mỗi tuần</span>
               </div>
-            `).join('') : '<p style="color:#94a3b8">Chưa có giao dịch.</p>'}
-          </div>
-        ` : ''}
+              <h2 style="font-size:24px;margin:12px 0 6px;color:#fb7185">${boss.name}</h2>
+              <p style="font-size:13px;color:#94a3b8;margin-bottom:16px">Mỗi click gây đúng <b>1 sát thương (1 DMG)</b> và nhận ngay <b>+1 tiền (1 BP)</b>.</p>
 
-        ${state.tab === 'tasks' ? `
-          <div class="grid grid-3">
-            ${state.tasks.map(t => `
-              <div class="glass" style="padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
-                <div>
-                  <span class="badge">${t.category} • ${t.verification_type}</span>
-                  <h3 style="margin:8px 0 6px">${t.title}</h3>
-                  <p style="font-size:13px;color:#94a3b8">${t.description}</p>
+              <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:6px">
+                <span>HP BOSS</span>
+                <span id="boss-hp-text">${boss.current_hp.toLocaleString()} / ${boss.max_hp.toLocaleString()} HP</span>
+              </div>
+              <div class="hp-track" style="margin-bottom:20px">
+                <div id="boss-hp-bar" class="hp-fill" style="width:${hpPct.toFixed(4)}%"></div>
+              </div>
+
+              <div class="grid grid-2" style="margin-bottom:20px">
+                <div style="padding:12px;border-radius:12px;background:rgba(2,6,23,0.7);border:1px solid rgba(148,163,184,0.15)">
+                  <div style="font-size:11px;color:#94a3b8">SÁT THƯƠNG CỦA BẠN</div>
+                  <div id="my-boss-dmg" style="font-size:20px;font-weight:800;color:#00f0ff;margin-top:4px">${(state.bossData.myStats?.total_damage || 0).toLocaleString()} DMG</div>
                 </div>
-                <div style="display:flex;align-items:center;justify-content:space-between">
-                  <strong style="color:#00f0ff">+${t.reward_bp} BP</strong>
-                  ${t.userStatus === 'AVAILABLE'
-                    ? `<button class="btn" onclick="claimTask(${t.id}, ${t.verification_type==='PROOF'})">${t.verification_type==='PROOF'?'Gửi minh chứng':'Nhận ngay'}</button>`
-                    : `<span class="badge">${t.userStatus}</span>`}
+                <div style="padding:12px;border-radius:12px;background:rgba(2,6,23,0.7);border:1px solid rgba(148,163,184,0.15)">
+                  <div style="font-size:11px;color:#94a3b8">TỔNG LƯỢT ĐÁNH TOÀN SERVER</div>
+                  <div style="font-size:20px;font-weight:800;color:#fbbf24;margin-top:4px">${boss.total_hits.toLocaleString()} HITS</div>
                 </div>
               </div>
-            `).join('')}
+
+              <button class="btn-boss" style="width:100%" ${boss.current_hp<=0?'disabled':''} onclick="attackBoss()">
+                ĐÁNH BOSS (-1 HP / +1 BP)
+              </button>
+            </div>
+
+            <div class="glass" style="padding:24px">
+              <h3 style="margin-bottom:14px">Top Gây Sát Thương Tuần (${boss.week_key})</h3>
+              ${(state.bossData.topAttackers || []).length ? state.bossData.topAttackers.map((a, idx) => `
+                <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:14px">
+                  <div><b>#${idx + 1} ${a.username}</b></div>
+                  <div style="color:#00f0ff;font-weight:700">${Number(a.total_damage).toLocaleString()} DMG (+${Number(a.total_bp).toLocaleString()} BP)</div>
+                </div>
+              `).join('') : '<p style="color:#94a3b8;font-size:13px">Chưa có ai đánh Boss tuần này. Hãy là người đầu tiên!</p>'}
+            </div>
           </div>
         ` : ''}
 
         ${state.tab === 'shop' ? `
-          <div class="grid grid-3">
-            ${state.rewards.map(r => `
-              <div class="glass" style="padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px">
-                <div>
-                  <span class="badge">${r.category} • Kho: ${r.stock}</span>
-                  <h3 style="margin:8px 0 4px">${r.title}</h3>
-                  <div style="color:#a78bfa;font-weight:700;font-size:14px;margin-bottom:6px">${r.denomination}</div>
-                  <p style="font-size:12px;color:#94a3b8">${r.note}</p>
-                </div>
-                <div style="display:flex;align-items:center;justify-content:space-between">
-                  <strong style="color:#00f0ff">${r.cost_bp.toLocaleString()} BP</strong>
-                  <button class="btn" ${r.stock<=0||u.bpBalance<r.cost_bp?'disabled':''} onclick="redeemReward(${r.id}, '${r.title.replace(/'/g,"\\'")}', ${r.cost_bp})">Đổi quà</button>
-                </div>
-              </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+            ${[
+              ['ALL', 'Tất cả'],
+              ['ROBUX', 'Robux'],
+              ['MONEY', 'Tiền mặt (VNĐ / USD)'],
+              ['QUAN_HUY', 'Quân Huy'],
+              ['EXCLUSIVE', 'VIP & Đặc quyền']
+            ].map(([c, label]) => `
+              <button class="${state.shopCat===c?'btn':'btn-outline'}" onclick="state.shopCat='${c}';render()">${label}</button>
             `).join('')}
+          </div>
+
+          <div class="grid grid-3">
+            ${filteredRewards.map(r => {
+              const pct = Math.min(100, Math.round((u.bpBalance / r.cost_bp) * 100));
+              const canBuy = r.stock > 0 && u.bpBalance >= r.cost_bp;
+              return `
+                <div class="glass reward-card">
+                  <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                      <span class="badge">${r.category}</span>
+                      <span style="font-size:12px;color:${r.stock>0?'#34d399':'#fb7185'};font-weight:700">Kho: ${r.stock}</span>
+                    </div>
+                    <h3 style="font-size:17px;margin:10px 0 4px">${r.title}</h3>
+                    <div style="font-size:15px;font-weight:800;color:#c084fc;margin-bottom:8px">${r.denomination}</div>
+                    <p style="font-size:12px;color:#94a3b8;line-height:1.45">${r.note}</p>
+                  </div>
+
+                  <div>
+                    <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-bottom:4px">
+                      <span>Tiến độ BP của bạn</span>
+                      <span>${pct}%</span>
+                    </div>
+                    <div style="height:6px;background:rgba(15,23,42,0.9);border-radius:999px;overflow:hidden;margin-bottom:12px">
+                      <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#00f0ff,#8b5cf6)"></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center">
+                      <strong style="font-size:16px;color:#00f0ff">${r.cost_bp.toLocaleString()} BP</strong>
+                      <button class="btn" ${canBuy?'':'disabled'} onclick="redeemReward(${r.id}, '${r.title.replace(/'/g,"\\'")}', '${r.denomination.replace(/'/g,"\\'")}', ${r.cost_bp})">
+                        Đổi ngay
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
         ` : ''}
 
         ${state.tab === 'leaderboard' ? `
           <div class="glass" style="padding:20px">
-            <h3 style="margin-bottom:12px">Bảng xếp hạng người chơi</h3>
+            <h3 style="margin-bottom:12px">Bảng Xếp Hạng Tổng BP</h3>
             ${state.leaderboard.map(row => `
               <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12)">
-                <div><strong>#${row.rank} ${row.username}</strong> <span style="color:#94a3b8;font-size:12px">• LVL ${row.levelInfo.level} • Chuỗi ${row.streak}d</span></div>
+                <div><b>#${row.rank} ${row.username}</b> <span style="color:#94a3b8;font-size:12px">• LVL ${row.levelInfo.level} • Chuỗi ${row.streak}d</span></div>
                 <strong style="color:#00f0ff">${row.total_earned.toLocaleString()} BP</strong>
               </div>
             `).join('')}
@@ -420,57 +585,110 @@
         ` : ''}
 
         ${state.tab === 'history' ? `
-          <div class="glass" style="padding:20px">
-            <h3 style="margin-bottom:12px">Đơn đổi thưởng của bạn</h3>
-            ${state.redemptions.length ? state.redemptions.map(rd => `
-              <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:14px">
-                <div><strong>${rd.code}</strong> — ${rd.reward_title} (${rd.delivery_info})</div>
-                <span class="badge">${rd.status} • -${rd.points_spent} BP</span>
-              </div>
-            `).join('') : '<p style="color:#94a3b8">Chưa có đơn đổi thưởng nào.</p>'}
+          <div class="grid grid-2">
+            <div class="glass" style="padding:20px">
+              <h3 style="margin-bottom:12px">Đơn đổi thưởng của bạn</h3>
+              ${state.redemptions.length ? state.redemptions.map(rd => `
+                <div style="padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:13px">
+                  <div style="display:flex;justify-content:space-between"><b>${rd.code} — ${rd.reward_title}</b><span class="badge">${rd.status}</span></div>
+                  <div style="color:#94a3b8;margin-top:4px">Nhận: ${rd.delivery_info} • -${rd.points_spent.toLocaleString()} BP</div>
+                </div>
+              `).join('') : '<p style="color:#94a3b8;font-size:13px">Chưa có đơn đổi thưởng.</p>'}
+            </div>
+            <div class="glass" style="padding:20px">
+              <h3 style="margin-bottom:12px">Lịch sử giao dịch BP</h3>
+              ${state.transactions.length ? state.transactions.map(tx => `
+                <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:13px">
+                  <div><b>${tx.description}</b><div style="color:#94a3b8;font-size:11px">${tx.created_at}</div></div>
+                  <strong style="color:${tx.amount>=0?'#34d399':'#fb7185'}">${tx.amount>=0?'+':''}${tx.amount.toLocaleString()} BP</strong>
+                </div>
+              `).join('') : '<p style="color:#94a3b8;font-size:13px">Chưa có giao dịch.</p>'}
+            </div>
           </div>
         ` : ''}
 
         ${state.tab === 'admin' && u.role === 'ADMIN' && state.admin ? `
           <div class="grid grid-2">
-            <div class="glass" style="padding:18px">
-              <h3 style="margin-bottom:10px">Duyệt bằng chứng nhiệm vụ (${state.admin.pendingClaims.length})</h3>
-              ${state.admin.pendingClaims.map(c => `
-                <div style="padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:13px">
-                  <div><strong>${c.username}</strong> — ${c.task_title} (+${c.reward_bp} BP)</div>
-                  <div style="color:#94a3b8;margin:4px 0">Minh chứng: ${c.proof}</div>
-                  <button class="btn" style="padding:6px 12px;font-size:12px" onclick="reviewClaim(${c.id}, true)">Duyệt</button>
-                  <button class="btn-outline" style="padding:6px 12px;font-size:12px" onclick="reviewClaim(${c.id}, false)">Từ chối</button>
-                </div>
-              `).join('') || '<p style="color:#94a3b8;font-size:13px">Không có yêu cầu chờ duyệt.</p>'}
+            <div class="glass" style="padding:20px">
+              <h3 style="margin-bottom:10px">Quản lý Boss Tuần</h3>
+              <p style="font-size:13px;color:#94a3b8;margin-bottom:12px">HP hiện tại: <b>${state.admin.boss.current_hp.toLocaleString()} / ${state.admin.boss.max_hp.toLocaleString()}</b></p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn" onclick="adminResetBoss(1000000000)">Reset Boss 1 Tỷ HP</button>
+                <button class="btn-outline" onclick="adminResetBoss(100000)">Reset Test 100k HP</button>
+              </div>
+
+              <h3 style="margin:20px 0 10px">Cộng / Trừ BP cho người chơi</h3>
+              <form onsubmit="adminAdjustPoints(event)">
+                <label style="font-size:12px">Chọn người chơi</label>
+                <select name="userId">
+                  ${state.admin.users.map(usr => `<option value="${usr.id}">${usr.username} (${usr.bp_balance.toLocaleString()} BP)</option>`).join('')}
+                </select>
+                <label style="font-size:12px;display:block;margin-top:8px">Số BP (+ cộng / - trừ)</label>
+                <input name="amount" type="number" required placeholder="vd: 500 hoặc -200" />
+                <label style="font-size:12px;display:block;margin-top:8px">Lý do bắt buộc</label>
+                <input name="reason" required placeholder="vd: Thưởng sự kiện / Xử lý vi phạm" />
+                <button class="btn" style="margin-top:12px">Áp dụng BP</button>
+              </form>
             </div>
 
-            <div class="glass" style="padding:18px">
-              <h3 style="margin-bottom:10px">Quản lý đơn đổi quà</h3>
-              ${state.admin.redemptions.map(r => `
-                <div style="padding:10px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:13px">
-                  <div><strong>${r.code}</strong> (${r.username}) — ${r.reward_title} [${r.status}]</div>
-                  <div style="color:#94a3b8;margin:4px 0">Nhận: ${r.delivery_info}</div>
-                  <button class="btn-outline" style="padding:5px 10px;font-size:12px" onclick="setRedemptionStatus(${r.id}, 'COMPLETED')">Hoàn tất</button>
-                  <button class="btn-outline" style="padding:5px 10px;font-size:12px" onclick="setRedemptionStatus(${r.id}, 'REFUNDED')">Hoàn BP</button>
+            <div class="glass" style="padding:20px">
+              <h3 style="margin-bottom:10px">Thêm phần thưởng mệnh giá mới</h3>
+              <form onsubmit="adminAddReward(event)">
+                <label style="font-size:12px">Tên quà</label>
+                <input name="title" required placeholder="vd: 5.000 Robux Ultra" />
+                <label style="font-size:12px;display:block;margin-top:8px">Danh mục</label>
+                <select name="category">
+                  <option value="ROBUX">ROBUX</option>
+                  <option value="MONEY">MONEY</option>
+                  <option value="QUAN_HUY">QUAN_HUY</option>
+                  <option value="EXCLUSIVE">EXCLUSIVE</option>
+                </select>
+                <label style="font-size:12px;display:block;margin-top:8px">Mệnh giá hiển thị</label>
+                <input name="denomination" required placeholder="vd: 5,000 Robux hoặc 2.000.000 VNĐ" />
+                <div class="grid grid-2" style="margin-top:8px">
+                  <div><label style="font-size:12px">Giá BP</label><input name="costBp" type="number" required placeholder="15000" /></div>
+                  <div><label style="font-size:12px">Tồn kho</label><input name="stock" type="number" required value="20" /></div>
                 </div>
-              `).join('') || '<p style="color:#94a3b8;font-size:13px">Chưa có đơn.</p>'}
+                <label style="font-size:12px;display:block;margin-top:8px">Ghi chú điều kiện</label>
+                <input name="note" placeholder="Ghi chú giao quà & điều kiện" />
+                <button class="btn" style="margin-top:12px">Thêm vào Shop</button>
+              </form>
+            </div>
+
+            <div class="glass" style="padding:20px">
+              <h3 style="margin-bottom:10px">Quản lý Tài khoản & Quyền</h3>
+              ${state.admin.users.map(usr => `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:13px">
+                  <div><b>${usr.username}</b> (${usr.role}) • ${usr.bp_balance.toLocaleString()} BP • <span style="color:${usr.status==='ACTIVE'?'#34d399':'#fb7185'}">${usr.status}</span></div>
+                  ${usr.id !== u.id ? `
+                    <div style="display:flex;gap:6px">
+                      <button class="btn-outline" style="padding:5px 8px;font-size:11px" onclick="adminControlUser(${usr.id}, '${usr.status==='ACTIVE'?'SUSPENDED':'ACTIVE'}', '${usr.role}')">${usr.status==='ACTIVE'?'Khóa':'Mở khóa'}</button>
+                      <button class="btn-outline" style="padding:5px 8px;font-size:11px" onclick="adminControlUser(${usr.id}, '${usr.status}', '${usr.role==='ADMIN'?'USER':'ADMIN'}')">Đổi Role</button>
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="glass" style="padding:20px">
+              <h3 style="margin-bottom:10px">Xử lý Đơn Đổi Quà & Audit Log</h3>
+              ${state.admin.redemptions.map(r => `
+                <div style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:12px">
+                  <div><b>${r.code}</b> (${r.username}) — ${r.reward_title} [${r.status}]</div>
+                  <div style="color:#94a3b8;margin:3px 0">Nhận: ${r.delivery_info}</div>
+                  <button class="btn-outline" style="padding:4px 8px;font-size:11px" onclick="adminUpdateRedemption(${r.id}, 'COMPLETED')">Hoàn tất</button>
+                  <button class="btn-outline" style="padding:4px 8px;font-size:11px" onclick="adminUpdateRedemption(${r.id}, 'REFUNDED')">Từ chối & Hoàn BP</button>
+                </div>
+              `).join('') || '<p style="color:#94a3b8;font-size:12px">Chưa có đơn đổi quà.</p>'}
+
+              <h4 style="margin:14px 0 6px;font-size:13px;color:#00f0ff">Nhật ký Admin gần nhất</h4>
+              ${state.admin.logs.slice(0, 6).map(l => `
+                <div style="font-size:11px;color:#94a3b8;padding:3px 0">[${l.action}] ${l.detail}</div>
+              `).join('')}
             </div>
           </div>
         ` : ''}
       `;
-    }
-
-    async function reviewClaim(id, approved) {
-      await api(`/api/admin/claims/${id}/review`, { method: 'POST', body: JSON.stringify({ approved }) });
-      toast('Đã xử lý.');
-      await loadAll();
-    }
-
-    async function setRedemptionStatus(id, status) {
-      await api(`/api/admin/redemptions/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) });
-      toast('Đã cập nhật trạng thái đơn.');
-      await loadAll();
     }
 
     loadAll();

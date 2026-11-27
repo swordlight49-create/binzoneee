@@ -1,7 +1,7 @@
 {
   "name": "binzone-boss-edition",
-  "version": "2.1.0",
-  "description": "BINZONE by Binlight - 1B HP Weekly Boss Clicker, Expanded Admin Controls & High-Tier Reward Shop",
+  "version": "2.2.0",
+  "description": "BINZONE by Binlight - Unlimited Boss Clicker, Full Shop CRUD, Direct BP Set & Redemption Approval",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
